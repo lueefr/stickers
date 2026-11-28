@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
-import 'package:stickers/src/video/common.dart';
 
 class AnimatedWebPCropService {
   static const _methodChannel = MethodChannel('de.loicezt.stickers/methods');
