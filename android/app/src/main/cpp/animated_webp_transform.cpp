@@ -64,9 +64,9 @@ bool transformFrame(
     const double cosine = std::cos(radians);
     const double sine = std::sin(radians);
     const double rotatedWidth =
-            std::ceil(std::abs(cosine) * sourceWidth + std::abs(sine) * sourceHeight);
+            std::abs(cosine) * sourceWidth + std::abs(sine) * sourceHeight;
     const double rotatedHeight =
-            std::ceil(std::abs(sine) * sourceWidth + std::abs(cosine) * sourceHeight);
+            std::abs(sine) * sourceWidth + std::abs(cosine) * sourceHeight;
 
     double left = hasCropRect ? cropLeft : 0.0;
     double top = hasCropRect ? cropTop : 0.0;
