@@ -23,6 +23,7 @@ import 'package:stickers/src/video/gif_to_webp.dart';
 import 'package:stickers/src/video/media_sources.dart';
 import 'package:stickers/src/util.dart';
 import 'package:stickers/src/widgets/sticker_thumbnail.dart';
+import 'package:stickers/src/widgets/animated_fit_selector.dart';
 import 'package:stickers/src/widgets/toast.dart';
 
 class StickerPackPage extends StatefulWidget {
@@ -514,30 +515,9 @@ class StickerPackPageState extends State<StickerPackPage> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<AnimatedFit>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: AnimatedFit.fill,
-                          label: Text(l10n.cropFillShort),
-                          icon: const Icon(Icons.crop_square),
-                        ),
-                        ButtonSegment(
-                          value: AnimatedFit.fit,
-                          label: Text(l10n.cropFitShort),
-                          icon: const Icon(Icons.fit_screen),
-                        ),
-                        ButtonSegment(
-                          value: AnimatedFit.stretch,
-                          label: Text(l10n.stretchShort),
-                          icon: const Icon(Icons.aspect_ratio),
-                        ),
-                      ],
-                      selected: {fitMode},
-                      onSelectionChanged: (values) => setMode(() => fitMode = values.first),
-                    ),
+                  AnimatedFitSelector(
+                    fitMode: fitMode,
+                    onChanged: (value) => setMode(() => fitMode = value),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
