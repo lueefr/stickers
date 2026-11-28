@@ -28,10 +28,17 @@ class WhatsAppAudioStickerService {
   Future<int> encodeAudioOpus({
     required String inputFile,
     required String outputFile,
+    int startTimeUs = 0,
+    int endTimeUs = 0,
   }) async {
     final duration = await _channel.invokeMethod<int>(
       'encodeAudioOpus',
-      {'inputFile': inputFile, 'outputFile': outputFile},
+      {
+        'inputFile': inputFile,
+        'outputFile': outputFile,
+        'startTimeUs': startTimeUs,
+        'endTimeUs': endTimeUs,
+      },
     );
     if (duration == null || duration < 1) {
       throw StateError('The audio encoder did not return a valid duration');
