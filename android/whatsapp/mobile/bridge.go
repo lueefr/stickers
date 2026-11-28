@@ -327,17 +327,23 @@ func (b *Bridge) SendAudioSticker(
 
 	// Field 134 wraps a regular Message; the nested StickerMessage carries
 	// AudioMessage as its field 26 oneof payload.
-	message := &waE2E.Message{
-		AudioStickerMessage: &waE2E.FutureProofMessage{
-			Message: &waE2E.Message{
-				StickerMessage: stickerMessage,
-			},
-		},
-	}
+	message := newAudioStickerEnvelope(stickerMessage)
 	if _, err := b.client.SendMessage(ctx, jid, message); err != nil {
 		return fmt.Errorf("send sound sticker: %w", err)
 	}
 	return nil
+}
+
+// newAudioStickerEnvelope wraps a sound sticker in the audioStickerMessage
+// message field understood by WhatsApp clients.
+func newAudioStickerEnvelope(sticker *waE2E.StickerMessage) *waE2E.Message {
+	return &waE2E.Message{
+		AudioStickerMessage: &waE2E.FutureProofMessage{
+			Message: &waE2E.Message{
+				StickerMessage: sticker,
+			},
+		},
+	}
 }
 
 func parseRecipient(value string) (types.JID, error) {
