@@ -8,6 +8,7 @@ file(GLOB_RECURSE LIBWEBP_SOURCES
         "${LIBWEBP_SRC_DIR}/enc/*.c"
         "${LIBWEBP_SRC_DIR}/mux/*.c"
         "${LIBWEBP_SRC_DIR}/demux/*.c"
+        "${LIBWEBP_SRC_DIR}/demux/*.c"
         "${LIBWEBP_SRC_DIR}/utils/*.c"
         "${LIBWEBP_SRC_DIR}/dec/*.c"
         "${CMAKE_SOURCE_DIR}/libwebp/sharpyuv/*.c"
@@ -51,7 +52,8 @@ target_compile_options(webp-static PRIVATE
 )
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
-        libwebp_connector.cpp)
+        libwebp_connector.cpp
+        animated_webp_transform.cpp)
 target_link_libraries(${CMAKE_PROJECT_NAME}
         webp-static
         android
