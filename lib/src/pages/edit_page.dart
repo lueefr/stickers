@@ -20,9 +20,11 @@ import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/dialogs/eyedropper_dialog.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
+import 'package:stickers/src/pages/send_audio_sticker_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/overlay_encode.dart';
+import 'package:stickers/src/video/whatsapp_audio_sticker_service.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
 import 'package:stickers/src/widgets/image_layer.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
@@ -417,6 +419,20 @@ else if (videoController != null)
                     },
               label: Text(AppLocalizations.of(context)!.addToPack),
             );
+            final stickerActions = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                doneButton,
+                if (widget.mediaType == MediaType.video) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _exporting ? null : () => sendAudioSticker(context),
+                    icon: const Icon(Icons.music_note),
+                    label: const Text('Send as sound sticker'),
+                  ),
+                ],
+              ],
+            );
             if (isHorizontal) {
               final double halfWidth = min(constraints.maxHeight - 16, min(500, constraints.maxWidth / 2 - 16));
               return Padding(
@@ -446,7 +462,7 @@ else if (videoController != null)
                                   colorButtons,
                                   undoButtons,
                                   if (_drawing) const SizedBox(height: 12),
-                                  doneButton,
+                                  stickerActions,
                                 ],
                               ),
                             ),
@@ -473,7 +489,7 @@ else if (videoController != null)
                         imageDisplay,
                         undoButtons,
                         const SizedBox(height: 12),
-                        doneButton,
+                        stickerActions,
                       ],
                     ),
                   ),
@@ -484,6 +500,52 @@ else if (videoController != null)
         ),
       ),
     );
+  }
+
+  Future<void> sendAudioSticker(BuildContext context) async {
+    if (!_ready || _exporting || widget.mediaType != MediaType.video) return;
+    setState(() => _exporting = true);
+    try {
+      _controller?.pause();
+      await ensureMediaCacheDir();
+      final overlay = await _renderOverlay();
+      final webpData = await exportAnimatedSticker(overlay, context);
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final webpFile = File('$mediaCacheDir/audio_sticker_$timestamp.webp');
+      final audioFile = File('$mediaCacheDir/audio_sticker_$timestamp.ogg');
+      await webpFile.writeAsBytes(webpData, flush: true);
+
+      final durationSeconds = await WhatsAppAudioStickerService.instance.encodeAudioOpus(
+        inputFile: _source.path,
+        outputFile: audioFile.path,
+      );
+      if (!context.mounted) return;
+
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SendAudioStickerPage(
+            webpPath: webpFile.path,
+            audioPath: audioFile.path,
+            durationSeconds: durationSeconds,
+          ),
+        ),
+      );
+    } on Exception catch (e) {
+      debugPrint('Could not prepare audio sticker: $e');
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => ErrorDialog(
+            title: 'Could not create sound sticker',
+            message: e.toString(),
+          ),
+        );
+      }
+    } finally {
+      _exportMessage.value = null;
+      _exportProgress.value = null;
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   Future<void> onDone(BuildContext context) async {
