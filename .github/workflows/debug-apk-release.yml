@@ -116,6 +116,26 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+          cache: true
+          cache-dependency-path: android/whatsapp/go.sum
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build native WhatsApp bridge AAR
+        run: bash tool/build_whatsapp_bridge.sh
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

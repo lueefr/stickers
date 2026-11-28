@@ -14,7 +14,11 @@ import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
+import androidx.media3.common.util.UnstableApi
+import de.loicezt.stickers.video.OpusAudioExporter
 import de.loicezt.stickers.video.WebPConfig
+import de.loicezt.stickers.whatsapp.mobile.Bridge
+import de.loicezt.stickers.whatsapp.mobile.Mobile
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -28,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(UnstableApi::class)
 class MainActivity : FlutterActivity() {
     private val METHOD_CHANNEL_NAME = "de.loicezt.stickers/methods"
     private val TRIM_CHANNEL_NAME = "de.loicezt.stickers/progress_trim"
@@ -36,6 +41,8 @@ class MainActivity : FlutterActivity() {
 
     private var pendingInstallFile: File? = null
     private var pendingInstallResult: MethodChannel.Result? = null
+    private var whatsappBridge: Bridge? = null
+    private val whatsappBridgeLock = Any()
 
     private val createdAt = SystemClock.elapsedRealtime()
     private var homeReady = false
@@ -225,6 +232,146 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
+                "encodeAudioOpus" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val inputPath = args?.get("inputFile") as? String
+                    val outputPath = args?.get("outputFile") as? String
+                    if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENTS", "Input and output files are required", null)
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        result.error("UNSUPPORTED_ANDROID", "Ogg/Opus export requires Android 10 or newer", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val startTimeUs = (args["startTimeUs"] as? Number)?.toLong() ?: 0L
+                            val endTimeUs = (args["endTimeUs"] as? Number)?.toLong() ?: 0L
+                            val duration = OpusAudioExporter().export(
+                                File(inputPath),
+                                File(outputPath),
+                                startTimeUs,
+                                endTimeUs,
+                            )
+                            withContext(Dispatchers.Main) { result.success(duration) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("OPUS_EXPORT_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappConnect" -> {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val bridge = getWhatsappBridge()
+                            bridge.connect()
+                            val status = bridge.status()
+                            withContext(Dispatchers.Main) { result.success(status) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_CONNECT_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappPairPhone" -> {
+                    val phone = (call.arguments as? Map<*, *>)?.get("phone") as? String
+                    if (phone.isNullOrBlank()) {
+                        result.error("INVALID_PHONE", "A phone number with country code is required", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val code = getWhatsappBridge().pairPhone(phone)
+                            withContext(Dispatchers.Main) { result.success(code) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_PAIR_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappStatus" -> {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val status = getWhatsappBridge().status()
+                            withContext(Dispatchers.Main) { result.success(status) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_STATUS_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappSendAudioSticker" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.error("INVALID_ARGUMENTS", "Arguments must be a map", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val bridge = getWhatsappBridge()
+                            bridge.connect()
+                            bridge.sendAudioSticker(
+                                args["recipient"] as? String ?: throw IllegalArgumentException("Missing recipient"),
+                                args["webpPath"] as? String ?: throw IllegalArgumentException("Missing WebP path"),
+                                args["audioPath"] as? String ?: throw IllegalArgumentException("Missing audio path"),
+                                args["emoji"] as? String ?: "",
+                                (args["durationSeconds"] as? Number)?.toLong() ?: 0L,
+                                (args["width"] as? Number)?.toLong() ?: 512L,
+                                (args["height"] as? Number)?.toLong() ?: 512L
+                            )
+                            withContext(Dispatchers.Main) { result.success(null) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_SEND_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappDisconnect" -> {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val bridge = getWhatsappBridge()
+                            bridge.disconnect()
+                            val status = bridge.status()
+                            withContext(Dispatchers.Main) { result.success(status) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_DISCONNECT_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "whatsappLogout" -> {
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val bridge = getWhatsappBridge()
+                            bridge.logout()
+                            bridge.close()
+                            synchronized(whatsappBridgeLock) { whatsappBridge = null }
+                            val session = whatsappSessionFile()
+                            session.delete()
+                            File(session.parentFile, session.name + "-wal").delete()
+                            File(session.parentFile, session.name + "-shm").delete()
+                            withContext(Dispatchers.Main) { result.success("disconnected") }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("WHATSAPP_LOGOUT_FAILED", e.message, null)
+                            }
+                        }
+                    }
+                }
+
                 else -> result.notImplemented()
             }
         }
@@ -292,6 +439,23 @@ class MainActivity : FlutterActivity() {
                 }
             }
         )
+    }
+
+    private fun whatsappSessionFile(): File {
+        val directory = File(noBackupFilesDir, "whatsapp")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("Could not create the WhatsApp session directory")
+        }
+        return File(directory, "session.db")
+    }
+
+    private fun getWhatsappBridge(): Bridge {
+        synchronized(whatsappBridgeLock) {
+            whatsappBridge?.let { return it }
+            return Mobile.newBridge(whatsappSessionFile().absolutePath).also {
+                whatsappBridge = it
+            }
+        }
     }
 
     private fun installDownloadedApk(path: String?, result: MethodChannel.Result) {
@@ -396,6 +560,12 @@ class MainActivity : FlutterActivity() {
         // the connector keeps that state in one static pointer, so leaving it
         // behind would make every later conversion fail.
         if (overlayAndEncodeDelegate.isInitialized()) overlayAndEncode.release()
+        runCatching {
+            synchronized(whatsappBridgeLock) {
+                whatsappBridge?.close()
+                whatsappBridge = null
+            }
+        }
         scope.cancel()
     }
 }

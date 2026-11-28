@@ -194,7 +194,16 @@ class StickersAppState extends State<StickersApp> {
                     final args = routeSettings.arguments as EditArguments;
                     return InitializationGate(
                       initialize: _prepareEditor,
-                      builder: (_) => EditPage(args.pack, args.index, args.mediaPath, args.type, popCount: args.popCount),
+                      builder: (_) => EditPage(
+                        args.pack,
+                        args.index,
+                        args.mediaPath,
+                        args.type,
+                        popCount: args.popCount,
+                        audioSourcePath: args.audioSourcePath,
+                        audioStartUs: args.audioStartUs,
+                        audioEndUs: args.audioEndUs,
+                      ),
                     );
                   case StickerPackPage.routeName:
                     return StickerPackPage(routeSettings.arguments as StickerPack, () {
