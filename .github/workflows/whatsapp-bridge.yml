@@ -50,7 +50,7 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Build transport and generate AAR
-        run: ./tool/build_whatsapp_bridge.sh
+        run: bash ./tool/build_whatsapp_bridge.sh
 
       - name: Upload generated AAR
         uses: actions/upload-artifact@v5
