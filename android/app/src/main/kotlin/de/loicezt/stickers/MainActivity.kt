@@ -90,7 +90,8 @@ class MainActivity : FlutterActivity() {
                     val endTimeUs = args["endTimeUs"]!!.toLong()
                     val rotationDegrees = args["rotationDegrees"]?.toInt() ?: 0
                     val cropToSquare = args["cropToSquare"]?.toBooleanStrictOrNull() ?: true
-                    cropAndScale.start(inputFile, outputFile, startTimeUs, endTimeUs, 24, rotationDegrees, cropToSquare)
+                    val stretchToSquare = args["stretchToSquare"]?.toBooleanStrictOrNull() ?: false
+                    cropAndScale.start(inputFile, outputFile, startTimeUs, endTimeUs, 24, rotationDegrees, cropToSquare, stretchToSquare)
                     result.success(null)
                 }
 
@@ -125,7 +126,8 @@ class MainActivity : FlutterActivity() {
                             val sourceDurationMs =
                                 gifToWebP.convert(
                                     inputFile, outputFile, config, fps, maxDurationMs,
-                                    args["cropToSquare"] as? Boolean ?: true
+                                    args["cropToSquare"] as? Boolean ?: true,
+                                    args["stretchToSquare"] as? Boolean ?: false
                                 )
                             // The method channel result has to be delivered on the
                             // platform thread.

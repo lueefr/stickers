@@ -221,5 +221,8 @@
   "cropReset": "Redefinir",
   "cropFill": "Preencher quadrado",
   "cropFit": "Mostrar inteiro",
-  "cropGifModeTitle": "Recortar GIF animado"
+  "cropGifModeTitle": "Recortar GIF animado",
+  "cropFillShort": "Preencher",
+  "cropFitShort": "Ajustar",
+  "stretchShort": "Esticar"
 }

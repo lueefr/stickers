@@ -33,7 +33,8 @@ class GifToWebP {
         config: WebPConfig,
         fps: Int,
         maxDurationMs: Int = MAX_ANIMATED_DURATION_MS,
-        cropToSquare: Boolean = true
+        cropToSquare: Boolean = true,
+        stretchToSquare: Boolean = false
     ): Int {
         val gifBytes = inputFile.readBytes()
         val movie = Movie.decodeByteArray(gifBytes, 0, gifBytes.size)
@@ -45,14 +46,23 @@ class GifToWebP {
         val duration = min(sourceDurationMs, max(1, maxDurationMs))
         val frameIntervalMs = max(1, 1000 / max(1, fps))
         // Fill clips the outer edges; fit keeps the whole animation with
-        // transparent margins. The preview and export use the same choice.
-        val scale = if (cropToSquare) {
-            max(OUTPUT_DIMENSION.toFloat() / width, OUTPUT_DIMENSION.toFloat() / height)
+        // transparent margins; stretch distorts it to fill the square.
+        val scaleX: Float
+        val scaleY: Float
+        if (stretchToSquare) {
+            scaleX = OUTPUT_DIMENSION.toFloat() / width
+            scaleY = OUTPUT_DIMENSION.toFloat() / height
         } else {
-            min(OUTPUT_DIMENSION.toFloat() / width, OUTPUT_DIMENSION.toFloat() / height)
+            val scale = if (cropToSquare) {
+                max(OUTPUT_DIMENSION.toFloat() / width, OUTPUT_DIMENSION.toFloat() / height)
+            } else {
+                min(OUTPUT_DIMENSION.toFloat() / width, OUTPUT_DIMENSION.toFloat() / height)
+            }
+            scaleX = scale
+            scaleY = scale
         }
-        val dx = (OUTPUT_DIMENSION - width * scale) / 2f
-        val dy = (OUTPUT_DIMENSION - height * scale) / 2f
+        val dx = (OUTPUT_DIMENSION - width * scaleX) / 2f
+        val dy = (OUTPUT_DIMENSION - height * scaleY) / 2f
 
         val bitmap = Bitmap.createBitmap(OUTPUT_DIMENSION, OUTPUT_DIMENSION, Bitmap.Config.ARGB_8888)
         // Whether the native encoder was initialized and still needs releasing.
@@ -72,7 +82,7 @@ class GifToWebP {
                 bitmap.eraseColor(Color.TRANSPARENT)
                 canvas.save()
                 canvas.translate(dx, dy)
-                canvas.scale(scale, scale)
+                canvas.scale(scaleX, scaleY)
                 movie.setTime(timestampMs)
                 movie.draw(canvas, 0f, 0f)
                 canvas.restore()

@@ -67,6 +67,7 @@ class CropAndScale {
      * @param startTimeUs The start time for the trim in microseconds. If null, starts from the beginning.
      * @param endTimeUs The end time for the trim in microseconds. If null, goes to the end.
      * @param maxFps The maximum frames per second for the output video. If null, uses original FPS.
+     * @param stretchToSquare Stretches the full frame to a square instead of cropping or fitting it.
      */
     fun start(
         inputFile: File,
@@ -75,7 +76,8 @@ class CropAndScale {
         endTimeUs: Long,
         maxFps: Int,
         rotationDegrees: Int = 0,
-        cropToSquare: Boolean = true
+        cropToSquare: Boolean = true,
+        stretchToSquare: Boolean = false
     ) {
         if (_status.value == State.RUNNING) {
             Log.w(LOG_TAG, "Transcoding is already in progress. Ignoring new request.")
@@ -86,7 +88,7 @@ class CropAndScale {
             _status.value = State.RUNNING
             _progress.value = ProgressState()
             try {
-                doTranscode(inputFile, outputFile, startTimeUs, endTimeUs, maxFps, rotationDegrees, cropToSquare)
+                doTranscode(inputFile, outputFile, startTimeUs, endTimeUs, maxFps, rotationDegrees, cropToSquare, stretchToSquare)
                 _status.value = State.SUCCESS
                 Log.d(LOG_TAG, "Transcoding finished successfully.")
             } catch (e: CancellationException) {
@@ -124,7 +126,8 @@ class CropAndScale {
         endTimeUs: Long,
         maxFps: Int,
         rotationDegrees: Int = 0,
-        cropToSquare: Boolean = true
+        cropToSquare: Boolean = true,
+        stretchToSquare: Boolean = false
     ) {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
@@ -187,7 +190,7 @@ class CropAndScale {
 
             val outputWidth: Int
             val outputHeight: Int
-            if (cropToSquare) {
+            if (cropToSquare || stretchToSquare) {
                 outputWidth = TARGET_LONGEST_SIDE
                 outputHeight = TARGET_LONGEST_SIDE
             } else if (rotatedWidth > rotatedHeight) {

@@ -12,6 +12,9 @@ const int maxAnimatedStickerBytes = 500 * 1024;
 const int minAnimatedFrameDurationMs = 8;
 const int maxAnimatedStickerFrameRate = 1000 ~/ minAnimatedFrameDurationMs;
 
+/// How animated media is composed on the square sticker canvas.
+enum AnimatedFit { fill, fit, stretch }
+
 /// [maxAnimatedStickerDurationMs] as a [Duration].
 const Duration maxAnimatedStickerDuration = Duration(milliseconds: maxAnimatedStickerDurationMs);
 

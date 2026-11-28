@@ -477,11 +477,11 @@ class StickerPackPageState extends State<StickerPackPage> {
   }
 
 
-  /// Shows the same fit/fill choice available for video, with a live preview.
-  Future<bool?> _chooseGifCrop(String path) async {
-    var fill = true;
+  /// Shows the video framing choices for a GIF, with a live preview.
+  Future<AnimatedFit?> _chooseGifCrop(String path) async {
+    var fitMode = AnimatedFit.fill;
     final l10n = AppLocalizations.of(context)!;
-    return showModalBottomSheet<bool>(
+    return showModalBottomSheet<AnimatedFit>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -503,27 +503,47 @@ class StickerPackPageState extends State<StickerPackPage> {
                         color: Theme.of(context).colorScheme.surfaceContainerHighest,
                         child: Image.file(
                           File(path),
-                          fit: fill ? BoxFit.cover : BoxFit.contain,
+                          fit: switch (fitMode) {
+                            AnimatedFit.fill => BoxFit.cover,
+                            AnimatedFit.fit => BoxFit.contain,
+                            AnimatedFit.stretch => BoxFit.fill,
+                          },
                           errorBuilder: (context, error, stackTrace) => const Icon(Icons.gif_box, size: 48),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(value: true, label: Text(l10n.cropFill), icon: const Icon(Icons.crop_square)),
-                      ButtonSegment(value: false, label: Text(l10n.cropFit), icon: const Icon(Icons.fit_screen)),
-                    ],
-                    selected: {fill},
-                    onSelectionChanged: (values) => setMode(() => fill = values.first),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<AnimatedFit>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: AnimatedFit.fill,
+                          label: Text(l10n.cropFillShort),
+                          icon: const Icon(Icons.crop_square),
+                        ),
+                        ButtonSegment(
+                          value: AnimatedFit.fit,
+                          label: Text(l10n.cropFitShort),
+                          icon: const Icon(Icons.fit_screen),
+                        ),
+                        ButtonSegment(
+                          value: AnimatedFit.stretch,
+                          label: Text(l10n.stretchShort),
+                          icon: const Icon(Icons.aspect_ratio),
+                        ),
+                      ],
+                      selected: {fitMode},
+                      onSelectionChanged: (values) => setMode(() => fitMode = values.first),
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: () => Navigator.of(sheetContext).pop(fill),
+                      onPressed: () => Navigator.of(sheetContext).pop(fitMode),
                       child: Text(l10n.done),
                     ),
                   ),
@@ -556,9 +576,9 @@ class StickerPackPageState extends State<StickerPackPage> {
     try {
       final String? gifPath = await StickerMediaSources.instance.pickGif();
       if (gifPath == null || !mounted) return;
-      // GIFs have no video-trimming page; choose the square composition here.
-      final cropToSquare = await _chooseGifCrop(gifPath);
-      if (cropToSquare == null || !mounted) return;
+      // GIFs have no video-trimming page; choose their square composition here.
+      final fitMode = await _chooseGifCrop(gifPath);
+      if (fitMode == null || !mounted) return;
       unawaited(showDialog(
         context: context,
         barrierDismissible: false,
@@ -593,7 +613,7 @@ class StickerPackPageState extends State<StickerPackPage> {
           outputFile: output,
           quality: quality,
           fps: fps,
-          cropToSquare: cropToSquare,
+          fitMode: fitMode,
         );
         if (sourceDurationMs == 0 && reportedDurationMs > 0) sourceDurationMs = reportedDurationMs;
         final data = await File(output).readAsBytes();

@@ -40,7 +40,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
   bool _ready = false;
   bool _exporting = false;
   int _rotationDegrees = 0;
-  bool _cropToSquare = true;
+  AnimatedFit _fitMode = AnimatedFit.fill;
   RangeValues _range = RangeValues(0, 1);
   Duration _seekTarget = Duration.zero;
   bool _canSeek = true;
@@ -144,7 +144,11 @@ class _VideoCropPageState extends State<VideoCropPage> {
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(10),
                                     child: FittedBox(
-                                      fit: _cropToSquare ? BoxFit.cover : BoxFit.contain,
+                                      fit: switch (_fitMode) {
+                                        AnimatedFit.fill => BoxFit.cover,
+                                        AnimatedFit.fit => BoxFit.contain,
+                                        AnimatedFit.stretch => BoxFit.fill,
+                                      },
                                       clipBehavior: Clip.hardEdge,
                                       child: RotatedBox(
                                         quarterTurns: ((_rotationDegrees ~/ 90) % 4 + 4) % 4,
@@ -218,17 +222,6 @@ class _VideoCropPageState extends State<VideoCropPage> {
                         }),
                         icon: const Icon(Icons.rotate_left),
                       ),
-                      SegmentedButton<bool>(
-                        showSelectedIcon: false,
-                        segments: [
-                          ButtonSegment(value: true, label: Text(AppLocalizations.of(context)!.cropFill),
-                              icon: const Icon(Icons.crop_square)),
-                          ButtonSegment(value: false, label: Text(AppLocalizations.of(context)!.cropFit),
-                              icon: const Icon(Icons.fit_screen)),
-                        ],
-                        selected: {_cropToSquare},
-                        onSelectionChanged: (values) => setState(() => _cropToSquare = values.first),
-                      ),
                       IconButton(
                         tooltip: "Rotate right",
                         onPressed: () => setState(() {
@@ -237,6 +230,34 @@ class _VideoCropPageState extends State<VideoCropPage> {
                         icon: const Icon(Icons.rotate_right),
                       ),
                     ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<AnimatedFit>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: AnimatedFit.fill,
+                          label: Text(AppLocalizations.of(context)!.cropFillShort),
+                          icon: const Icon(Icons.crop_square),
+                        ),
+                        ButtonSegment(
+                          value: AnimatedFit.fit,
+                          label: Text(AppLocalizations.of(context)!.cropFitShort),
+                          icon: const Icon(Icons.fit_screen),
+                        ),
+                        ButtonSegment(
+                          value: AnimatedFit.stretch,
+                          label: Text(AppLocalizations.of(context)!.stretchShort),
+                          icon: const Icon(Icons.aspect_ratio),
+                        ),
+                      ],
+                      selected: {_fitMode},
+                      onSelectionChanged: (values) => setState(() => _fitMode = values.first),
+                    ),
                   ),
                 ),
                 Stack(
@@ -432,7 +453,8 @@ class _VideoCropPageState extends State<VideoCropPage> {
           start: start,
           end: end,
           rotationDegrees: _rotationDegrees,
-          cropToSquare: _cropToSquare,
+          cropToSquare: _fitMode == AnimatedFit.fill,
+          stretchToSquare: _fitMode == AnimatedFit.stretch,
         );
         final result = await completion.future.timeout(const Duration(minutes: 3));
         if (result.status != Status.success) {
