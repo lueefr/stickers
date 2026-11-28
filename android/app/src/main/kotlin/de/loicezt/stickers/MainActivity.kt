@@ -14,6 +14,7 @@ import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
+import androidx.media3.common.util.UnstableApi
 import de.loicezt.stickers.video.OpusAudioExporter
 import de.loicezt.stickers.video.WebPConfig
 import de.loicezt.stickers.whatsapp.mobile.Bridge
@@ -230,6 +231,7 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
+                @OptIn(UnstableApi::class)
                 "encodeAudioOpus" -> {
                     val args = call.arguments as? Map<*, *>
                     val inputPath = args?.get("inputFile") as? String
