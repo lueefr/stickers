@@ -85,6 +85,7 @@ data class WebPConfig(
     }
 }
 
+@Keep
 class LibWebP {
     /**
      * Retrieves the width and height of a WebP image.
