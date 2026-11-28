@@ -58,15 +58,26 @@ def inspect_webp(data: bytes) -> dict[str, int | bool]:
         raise ValidationError("WebP is static; the sound-sticker requires animated WebP")
     if not any(tag == b"ANIM" for tag, _ in chunks):
         raise ValidationError("animated WebP is missing its ANIM chunk")
-    frames = sum(tag == b"ANMF" for tag, _ in chunks)
-    if frames < 1:
+    frame_chunks = [payload for tag, payload in chunks if tag == b"ANMF"]
+    if not frame_chunks:
         raise ValidationError("animated WebP contains no ANMF frame")
+    if any(len(frame) < 16 for frame in frame_chunks):
+        raise ValidationError("animated WebP contains a truncated ANMF frame header")
+    duration_ms = sum(int.from_bytes(frame[12:15], "little") for frame in frame_chunks)
+    if duration_ms <= 0 or duration_ms > (MAX_AUDIO_SECONDS + 0.1) * 1000:
+        raise ValidationError(f"invalid animated WebP duration: {duration_ms} ms")
 
     width = int.from_bytes(extended[4:7], "little") + 1
     height = int.from_bytes(extended[7:10], "little") + 1
     if not (1 <= width <= 1024 and 1 <= height <= 1024):
         raise ValidationError(f"invalid sticker dimensions: {width}x{height}")
-    return {"animated": animated, "width": width, "height": height, "frames": frames}
+    return {
+        "animated": animated,
+        "width": width,
+        "height": height,
+        "frames": len(frame_chunks),
+        "duration_seconds": round(duration_ms / 1000, 3),
+    }
 
 
 def inspect_ogg_opus(data: bytes) -> dict[str, int | float | bool]:
@@ -226,6 +237,13 @@ def validate_pair(webp_path: Path, audio_path: Path, require_decode: bool = Fals
 
     webp_info = inspect_webp(webp_path.read_bytes())
     audio_info = inspect_ogg_opus(audio_path.read_bytes())
+    duration_delta = abs(webp_info["duration_seconds"] - audio_info["duration_seconds"])
+    duration_tolerance = max(1.0, audio_info["duration_seconds"] * 0.2)
+    if duration_delta > duration_tolerance:
+        raise ValidationError(
+            "animated WebP and Opus durations differ too much: "
+            f"{webp_info['duration_seconds']:.3f}s vs {audio_info['duration_seconds']:.3f}s"
+        )
     decode_info = decode_with_ffmpeg(audio_path, require_decode)
     return {
         "valid": True,
