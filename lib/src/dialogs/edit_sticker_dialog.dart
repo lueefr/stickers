@@ -61,13 +61,6 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
   final controller = TextEditingController();
   bool valid = true;
 
-  /// Animated stickers are animated WebP files, and the crop screen runs them
-  /// through the single-frame image editor: cropping one would silently
-  /// flatten the animation into a still image. The video pipeline (the
-  /// trimmer and the GIF converter) reads videos and GIFs only, so an
-  /// animated sticker can be replaced but not re-cropped.
-  bool get _canCrop => !widget.pack.animated;
-
   @override
   void initState() {
     super.initState();
@@ -114,11 +107,7 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    // Disabled (not hidden) for animated stickers, together with
-                    // the hint below, so the reason is obvious.
-                    onPressed: _canCrop
-                        ? () => Navigator.of(context).pop(StickerSheetAction.edit)
-                        : null,
+                    onPressed: () => Navigator.of(context).pop(StickerSheetAction.edit),
                     icon: const Icon(Icons.crop_free),
                     label: Text(l10n.edit),
                   ),
@@ -133,14 +122,6 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                 ),
               ],
             ),
-            if (!_canCrop) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.animatedStickerCropUnavailable,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
             const SizedBox(height: 16),
             Form(
               key: formKey,
