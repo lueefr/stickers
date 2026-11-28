@@ -324,9 +324,9 @@ class MainActivity : FlutterActivity() {
                                 args["webpPath"] as? String ?: throw IllegalArgumentException("Missing WebP path"),
                                 args["audioPath"] as? String ?: throw IllegalArgumentException("Missing audio path"),
                                 args["emoji"] as? String ?: "",
-                                (args["durationSeconds"] as? Number)?.toInt() ?: 0,
-                                (args["width"] as? Number)?.toInt() ?: 512,
-                                (args["height"] as? Number)?.toInt() ?: 512
+                                (args["durationSeconds"] as? Number)?.toLong() ?: 0L,
+                                (args["width"] as? Number)?.toLong() ?: 512L,
+                                (args["height"] as? Number)?.toLong() ?: 512L
                             )
                             withContext(Dispatchers.Main) { result.success(null) }
                         } catch (e: Exception) {
