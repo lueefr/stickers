@@ -14,6 +14,7 @@ import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
+import de.loicezt.stickers.video.OpusAudioExporter
 import de.loicezt.stickers.video.WebPConfig
 import de.loicezt.stickers.whatsapp.mobile.Bridge
 import de.loicezt.stickers.whatsapp.mobile.Mobile
@@ -227,6 +228,30 @@ class MainActivity : FlutterActivity() {
                 "cancelTrim" -> {
                     cropAndScale.cancel()
                     result.success(null)
+                }
+
+                "encodeAudioOpus" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val inputPath = args?.get("inputFile") as? String
+                    val outputPath = args?.get("outputFile") as? String
+                    if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank()) {
+                        result.error("INVALID_ARGUMENTS", "Input and output files are required", null)
+                        return@setMethodCallHandler
+                    }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                        result.error("UNSUPPORTED_ANDROID", "Ogg/Opus export requires Android 10 or newer", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val duration = OpusAudioExporter().export(File(inputPath), File(outputPath))
+                            withContext(Dispatchers.Main) { result.success(duration) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("OPUS_EXPORT_FAILED", e.message, null)
+                            }
+                        }
+                    }
                 }
 
                 "whatsappConnect" -> {
