@@ -11,6 +11,7 @@ import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
+import 'package:stickers/src/widgets/animated_fit_selector.dart';
 import 'package:video_player/video_player.dart';
 
 class VideoCropPage extends StatefulWidget {
@@ -234,30 +235,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<AnimatedFit>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: AnimatedFit.fill,
-                          label: Text(AppLocalizations.of(context)!.cropFillShort),
-                          icon: const Icon(Icons.crop_square),
-                        ),
-                        ButtonSegment(
-                          value: AnimatedFit.fit,
-                          label: Text(AppLocalizations.of(context)!.cropFitShort),
-                          icon: const Icon(Icons.fit_screen),
-                        ),
-                        ButtonSegment(
-                          value: AnimatedFit.stretch,
-                          label: Text(AppLocalizations.of(context)!.stretchShort),
-                          icon: const Icon(Icons.aspect_ratio),
-                        ),
-                      ],
-                      selected: {_fitMode},
-                      onSelectionChanged: (values) => setState(() => _fitMode = values.first),
-                    ),
+                  child: AnimatedFitSelector(
+                    fitMode: _fitMode,
+                    onChanged: (value) => setState(() => _fitMode = value),
                   ),
                 ),
                 Stack(
