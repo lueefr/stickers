@@ -110,6 +110,59 @@ func TestCreateAudioSidecarRejectsDifferentUpload(t *testing.T) {
 	}
 }
 
+
+func TestAudioStickerEnvelopeWireShape(t *testing.T) {
+	audio := &waE2E.AudioMessage{
+		Mimetype: proto.String(audioMimetype),
+		Seconds:  proto.Uint32(3),
+	}
+	sticker := &waE2E.StickerMessage{
+		Mimetype:   proto.String(stickerMimetype),
+		IsAnimated: proto.Bool(true),
+		Audio: &waE2E.StickerMessage_AudioMessage{
+			AudioMessage: audio,
+		},
+	}
+	message := newAudioStickerEnvelope(sticker)
+
+	// The WhatsApp envelope is Message.audioStickerMessage (field 134),
+	// FutureProofMessage.message (field 1), Message.stickerMessage (field 26),
+	// then StickerMessage.audioMessage (field 26).
+	outerField := message.ProtoReflect().Descriptor().Fields().ByNumber(134)
+	if outerField == nil || outerField.Message() == nil {
+		t.Fatal("top-level audioStickerMessage field 134 is missing")
+	}
+	wrapper := message.GetAudioStickerMessage()
+	if wrapper == nil || wrapper.GetMessage() == nil {
+		t.Fatal("audioStickerMessage does not contain its FutureProofMessage payload")
+	}
+	wrappedField := wrapper.GetMessage().ProtoReflect().Descriptor().Fields().ByNumber(26)
+	if wrappedField == nil || wrapper.GetMessage().GetStickerMessage() == nil {
+		t.Fatal("nested stickerMessage field 26 is missing")
+	}
+	audioField := wrapper.GetMessage().GetStickerMessage().ProtoReflect().Descriptor().Fields().ByNumber(26)
+	if audioField == nil || wrapper.GetMessage().GetStickerMessage().GetAudioMessage() == nil {
+		t.Fatal("sticker audioMessage field 26 is missing")
+	}
+
+	encoded, err := proto.Marshal(message)
+	if err != nil {
+		t.Fatalf("marshal sound sticker envelope: %v", err)
+	}
+	var decoded waE2E.Message
+	if err := proto.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("unmarshal sound sticker envelope: %v", err)
+	}
+	decodedSticker := decoded.GetAudioStickerMessage().GetMessage().GetStickerMessage()
+	if decodedSticker == nil || !decodedSticker.GetIsAnimated() {
+		t.Fatal("round-trip lost the animated sticker payload")
+	}
+	decodedAudio := decodedSticker.GetAudioMessage()
+	if decodedAudio == nil || decodedAudio.GetMimetype() != audioMimetype || decodedAudio.GetSeconds() != 3 {
+		t.Fatal("round-trip lost the nested Ogg/Opus audio payload")
+	}
+}
+
 func TestParseRecipient(t *testing.T) {
 	jid, err := parseRecipient("+55 (61) 99999-0000")
 	if err != nil {
