@@ -1,6 +1,8 @@
 import struct
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import validate_audio_sticker as validator
 
@@ -10,10 +12,10 @@ def _riff_chunk(tag: bytes, payload: bytes) -> bytes:
     return chunk + (b"\x00" if len(payload) & 1 else b"")
 
 
-def _animated_webp() -> bytes:
+def _animated_webp(duration_ms: int = 1000) -> bytes:
     vp8x = bytes((0x02, 0, 0, 0)) + b"\x00\x00\x00" + b"\x00\x00\x00"
     anim = b"\x00" * 6
-    anmf = b"\x00" * 12 + (1000).to_bytes(3, "little") + b"\x00" + _riff_chunk(b"VP8 ", b"frame")
+    anmf = b"\x00" * 12 + duration_ms.to_bytes(3, "little") + b"\x00" + _riff_chunk(b"VP8 ", b"frame")
     body = b"WEBP" + _riff_chunk(b"VP8X", vp8x) + _riff_chunk(b"ANIM", anim) + _riff_chunk(b"ANMF", anmf)
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
@@ -84,6 +86,37 @@ class AudioStickerValidationTests(unittest.TestCase):
         stream[30] ^= 0x01
         with self.assertRaisesRegex(validator.ValidationError, "CRC mismatch"):
             validator.inspect_ogg_opus(bytes(stream))
+
+
+    def test_validate_pair_accepts_matching_media(self):
+        with TemporaryDirectory() as directory:
+            webp_path = Path(directory) / "sticker.webp"
+            audio_path = Path(directory) / "audio.ogg"
+            webp_path.write_bytes(_animated_webp())
+            audio_path.write_bytes(_opus_stream())
+            with patch.object(
+                validator,
+                "decode_with_ffmpeg",
+                return_value={"decoded": False, "note": "mocked"},
+            ):
+                result = validator.validate_pair(webp_path, audio_path)
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["webp"]["duration_seconds"], 1.0)
+        self.assertEqual(result["audio"]["duration_seconds"], 1.0)
+
+    def test_validate_pair_rejects_mismatched_media_durations(self):
+        with TemporaryDirectory() as directory:
+            webp_path = Path(directory) / "sticker.webp"
+            audio_path = Path(directory) / "audio.ogg"
+            webp_path.write_bytes(_animated_webp(duration_ms=3000))
+            audio_path.write_bytes(_opus_stream())
+            with patch.object(
+                validator,
+                "decode_with_ffmpeg",
+                return_value={"decoded": False, "note": "mocked"},
+            ):
+                with self.assertRaisesRegex(validator.ValidationError, "durations differ"):
+                    validator.validate_pair(webp_path, audio_path)
 
     def test_rejects_truncated_ogg(self):
         with self.assertRaises(validator.ValidationError):
