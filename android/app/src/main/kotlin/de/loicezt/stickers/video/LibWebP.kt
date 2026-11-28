@@ -94,6 +94,22 @@ class LibWebP {
     external fun nativeGetInfo(data: ByteArray): IntArray?
 
     /**
+     * Crops, rotates or stretches every frame of an animated WebP.
+     * @return The transformed animated WebP bytes, or null on failure.
+     */
+    external fun nativeTransformAnimated(
+        data: ByteArray,
+        cropLeft: Float,
+        cropTop: Float,
+        cropRight: Float,
+        cropBottom: Float,
+        hasCropRect: Boolean,
+        rotationDegrees: Float,
+        stretchToSquare: Boolean,
+        quality: Float
+    ): ByteArray?
+
+    /**
      * Decodes a WebP image into a pre-allocated raw RGBA pixel buffer.
      * @param data The raw byte array of the .webp file.
      * @param outBuffer A direct ByteBuffer to write the RGBA pixel data into.
