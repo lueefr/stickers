@@ -7,7 +7,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,7 +26,7 @@ import (
 
 const (
 	maxStickerBytes = 1_000_000
-	maxAudioBytes   = 2_000_000
+	maxAudioBytes   = 1_000_000
 	maxAudioSeconds = 20
 	sidecarChunk    = 64 * 1024
 	audioMimetype   = "audio/ogg; codecs=opus"
@@ -278,7 +277,7 @@ func (b *Bridge) SendAudioSticker(
 		return fmt.Errorf("upload Ogg/Opus audio: %w", err)
 	}
 
-	sidecar, err := createAudioSidecar(audio, audioUpload.MediaKey)
+	sidecar, err := createAudioSidecar(audio, audioUpload.MediaKey, audioUpload.FileEncSHA256)
 	if err != nil {
 		return fmt.Errorf("create audio streaming sidecar: %w", err)
 	}
@@ -352,10 +351,14 @@ func parseRecipient(value string) (types.JID, error) {
 // createAudioSidecar mirrors whatsmeow's media encryption for the same media
 // key returned by Upload. Audio uploads currently omit the sidecar in Upload,
 // but sound-sticker clients expect the streaming sidecar inside AudioMessage.
-func createAudioSidecar(plaintext []byte, mediaKey []byte) ([]byte, error) {
+func createAudioSidecar(plaintext []byte, mediaKey []byte, expectedFileEncSHA256 []byte) ([]byte, error) {
 	if len(mediaKey) != 32 {
 		return nil, errors.New("unexpected audio media key length")
 	}
+	if len(expectedFileEncSHA256) != sha256.Size {
+		return nil, errors.New("unexpected encrypted audio hash length")
+	}
+
 	expanded := hkdfutil.SHA256(mediaKey, nil, []byte(whatsmeow.MediaAudio), 112)
 	iv := expanded[:16]
 	cipherKey := expanded[16:48]
@@ -365,33 +368,40 @@ func createAudioSidecar(plaintext []byte, mediaKey []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	mediaMAC := hmac.New(sha256.New, macKey)
-	mediaMAC.Write(iv)
-	mediaMAC.Write(ciphertext)
-	encrypted := append(ciphertext, mediaMAC.Sum(nil)[:10]...)
 
-	reader := bytes.NewReader(encrypted)
-	buf := make([]byte, sidecarChunk+16)
-	filled := copy(buf, iv)
-	mac := hmac.New(sha256.New, macKey)
-	var sidecar []byte
-	for {
-		n, readErr := io.ReadFull(reader, buf[filled:])
-		if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
-			return nil, fmt.Errorf("read encrypted audio for sidecar: %w", readErr)
-		}
-		if n == 0 && len(sidecar) > 0 {
-			return sidecar, nil
-		}
-		filled += n
-		mac.Reset()
-		_, _ = mac.Write(buf[:filled])
-		sidecar = append(sidecar, mac.Sum(nil)[:10]...)
-		if readErr != nil {
-			return sidecar, nil
-		}
-		filled = copy(buf, buf[sidecarChunk:])
+	// Upload's fileEncSHA256 hashes the complete encrypted file plus its
+	// ten-byte media MAC. Verify that the media server received these exact bytes.
+	mediaMAC := hmac.New(sha256.New, macKey)
+	_, _ = mediaMAC.Write(iv)
+	_, _ = mediaMAC.Write(ciphertext)
+	mediaTag := mediaMAC.Sum(nil)[:10]
+	encryptedHash := sha256.New()
+	_, _ = encryptedHash.Write(ciphertext)
+	_, _ = encryptedHash.Write(mediaTag)
+	if !hmac.Equal(encryptedHash.Sum(nil), expectedFileEncSHA256) {
+		return nil, errors.New("encrypted audio does not match the uploaded media hash")
 	}
+
+	// WhatsApp's streamingSidecar stores one truncated HMAC per 64 KiB
+	// ciphertext chunk, chained to the IV (first chunk) or prior 16 bytes.
+	chunkCount := (len(ciphertext) + sidecarChunk - 1) / sidecarChunk
+	sidecar := make([]byte, 0, chunkCount*10)
+	for offset := 0; offset < len(ciphertext); offset += sidecarChunk {
+		previous := iv
+		if offset > 0 {
+			previous = ciphertext[offset-16 : offset]
+		}
+		end := offset + sidecarChunk
+		if end > len(ciphertext) {
+			end = len(ciphertext)
+		}
+
+		chunkMAC := hmac.New(sha256.New, macKey)
+		_, _ = chunkMAC.Write(previous)
+		_, _ = chunkMAC.Write(ciphertext[offset:end])
+		sidecar = append(sidecar, chunkMAC.Sum(nil)[:10]...)
+	}
+	return sidecar, nil
 }
 
 // Disconnect keeps the linked-device credentials so the app can reconnect later.
