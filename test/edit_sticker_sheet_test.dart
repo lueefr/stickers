@@ -110,6 +110,37 @@ void main() {
     expect(find.text('crop page'), findsOneWidget);
   });
 
+  testWidgets('editing an animated sticker routes to the shared crop screen', (tester) async {
+    final animatedPack = buildPack(animated: true);
+    packs = [animatedPack];
+    String? pushedRoute;
+    EditArguments? args;
+
+    await tester.pumpWidget(app(
+      onGenerateRoute: (settings) {
+        if (settings.name == '/crop') {
+          pushedRoute = settings.name;
+          args = settings.arguments as EditArguments;
+          return MaterialPageRoute(builder: (_) => const Scaffold(body: Text('crop page')));
+        }
+        return MaterialPageRoute(builder: (_) => StickerPackPage(animatedPack, () {}));
+      },
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Image).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.crop_free));
+    await tester.pumpAndSettle();
+
+    expect(pushedRoute, '/crop');
+    expect(args, isNotNull);
+    expect(args!.pack, same(animatedPack));
+    expect(args!.index, 0);
+    expect(args!.mediaPath, stickerFile.path);
+    expect(find.text('crop page'), findsOneWidget);
+  });
+
   testWidgets('the sheet reports the replace action', (tester) async {
     bool resolved = false;
     StickerSheetAction? action;
@@ -136,7 +167,7 @@ void main() {
     expect(action, StickerSheetAction.replace);
   });
 
-  testWidgets('replacing an animated sticker offers video and gif sources', (tester) async {
+  testWidgets('editing an animated sticker keeps crop available and replacement offers video and gif sources', (tester) async {
     final animatedPack = buildPack(animated: true);
     packs = [animatedPack];
     await tester.pumpWidget(app(home: StickerPackPage(animatedPack, () {})));
@@ -145,12 +176,13 @@ void main() {
     await tester.tap(find.byType(Image).first);
     await tester.pumpAndSettle();
 
-    // Animated stickers cannot go through the single-frame crop screen.
+    // Animated stickers use the same crop editor, which transforms every
+    // frame instead of reducing the animation to a single image.
     final cropButton = tester.widget<OutlinedButton>(
       find.ancestor(of: find.byIcon(Icons.crop_free), matching: find.byType(OutlinedButton)),
     );
-    expect(cropButton.onPressed, isNull);
-    expect(find.textContaining("Animated stickers can't be cropped"), findsOneWidget);
+    expect(cropButton.onPressed, isNotNull);
+    expect(find.textContaining("Animated stickers can't be cropped"), findsNothing);
 
     await tester.tap(find.text('Replace'));
     await tester.pumpAndSettle();
