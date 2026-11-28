@@ -522,14 +522,16 @@ else if (videoController != null)
   Future<void> sendAudioSticker(BuildContext context) async {
     if (_exporting || widget.mediaType != MediaType.video || !_source.existsSync()) return;
     setState(() => _exporting = true);
+    File? webpFile;
+    File? audioFile;
     try {
       _controller?.pause();
       await ensureMediaCacheDir();
       final overlay = await _renderOverlay();
       final webpData = await exportAnimatedSticker(overlay, context);
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final webpFile = File('$mediaCacheDir/audio_sticker_$timestamp.webp');
-      final audioFile = File('$mediaCacheDir/audio_sticker_$timestamp.ogg');
+      webpFile = File('$mediaCacheDir/audio_sticker_$timestamp.webp');
+      audioFile = File('$mediaCacheDir/audio_sticker_$timestamp.ogg');
       await webpFile.writeAsBytes(webpData, flush: true);
 
       final durationSeconds = await WhatsAppAudioStickerService.instance.encodeAudioOpus(
@@ -563,6 +565,15 @@ else if (videoController != null)
         );
       }
     } finally {
+      for (final file in [webpFile, audioFile]) {
+        if (file != null) {
+          try {
+            await file.delete();
+          } on FileSystemException catch (error) {
+            debugPrint('Could not remove temporary sound sticker file: $error');
+          }
+        }
+      }
       _exportMessage.value = null;
       _exportProgress.value = null;
       if (mounted) setState(() => _exporting = false);
