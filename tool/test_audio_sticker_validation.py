@@ -13,7 +13,7 @@ def _riff_chunk(tag: bytes, payload: bytes) -> bytes:
 def _animated_webp() -> bytes:
     vp8x = bytes((0x02, 0, 0, 0)) + b"\x00\x00\x00" + b"\x00\x00\x00"
     anim = b"\x00" * 6
-    anmf = b"\x00" * 16 + _riff_chunk(b"VP8 ", b"frame")
+    anmf = b"\x00" * 12 + (1000).to_bytes(3, "little") + b"\x00" + _riff_chunk(b"VP8 ", b"frame")
     body = b"WEBP" + _riff_chunk(b"VP8X", vp8x) + _riff_chunk(b"ANIM", anim) + _riff_chunk(b"ANMF", anmf)
     return b"RIFF" + struct.pack("<I", len(body)) + body
 
@@ -54,6 +54,7 @@ class AudioStickerValidationTests(unittest.TestCase):
         result = validator.inspect_webp(_animated_webp())
         self.assertTrue(result["animated"])
         self.assertEqual(result["frames"], 1)
+        self.assertEqual(result["duration_seconds"], 1.0)
         self.assertEqual((result["width"], result["height"]), (1, 1))
 
     def test_rejects_static_webp(self):
