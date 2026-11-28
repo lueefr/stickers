@@ -31,11 +31,18 @@ class OpusAudioExporter {
         private const val TIMEOUT_US = 10_000L
     }
 
-    fun export(inputFile: File, outputFile: File): Int {
+    fun export(
+        inputFile: File,
+        outputFile: File,
+        startTimeUs: Long = 0L,
+        endTimeUs: Long = 0L,
+    ): Int {
         require(inputFile.isFile) { "The source video is unavailable" }
+        require(startTimeUs >= 0L) { "Audio start time cannot be negative" }
+        require(endTimeUs == 0L || endTimeUs > startTimeUs) { "Audio end time must be after its start time" }
         outputFile.parentFile?.mkdirs()
 
-        val pcm = decodeAudio(inputFile)
+        val pcm = decodeAudio(inputFile, startTimeUs, endTimeUs)
         val mono = downmixAndResample(pcm.samples, pcm.channels, pcm.sampleRate)
         require(mono.isNotEmpty()) { "The video does not contain a decodable audio track" }
 
@@ -49,7 +56,7 @@ class OpusAudioExporter {
         val channels: Int,
     )
 
-    private fun decodeAudio(inputFile: File): DecodedAudio {
+    private fun decodeAudio(inputFile: File, startTimeUs: Long, endTimeUs: Long): DecodedAudio {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         try {
@@ -62,6 +69,9 @@ class OpusAudioExporter {
             val mime = sourceFormat.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalArgumentException("The audio format has no MIME type")
             extractor.selectTrack(track)
+            if (startTimeUs > 0L) {
+                extractor.seekTo(startTimeUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
 
             decoder = MediaCodec.createDecoderByType(mime)
             decoder.configure(sourceFormat, null, null, 0)
@@ -115,10 +125,45 @@ class OpusAudioExporter {
                             data.limit(info.offset + info.size)
                             val bytes = ByteArray(data.remaining())
                             data.get(bytes)
-                            output.write(bytes)
+
                             val channels = outputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
                             val rate = outputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                            val maxBytes = rate * channels * 2 * MAX_DURATION_SECONDS
+                            val pcmEncoding = if (outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+                                outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                            } else {
+                                AudioFormat.ENCODING_PCM_16BIT
+                            }
+                            val bytesPerSample = when (pcmEncoding) {
+                                AudioFormat.ENCODING_PCM_16BIT -> 2
+                                AudioFormat.ENCODING_PCM_FLOAT -> 4
+                                else -> throw IllegalArgumentException("Unsupported decoded PCM encoding: $pcmEncoding")
+                            }
+                            val frameSize = channels * bytesPerSample
+                            val frameCount = bytes.size / frameSize
+                            val firstFrame = ceil(
+                                (startTimeUs - info.presentationTimeUs).coerceAtLeast(0L).toDouble() *
+                                    rate / 1_000_000.0
+                            ).toInt().coerceIn(0, frameCount)
+                            val lastFrame = if (endTimeUs > 0L) {
+                                ceil(
+                                    (endTimeUs - info.presentationTimeUs).coerceAtLeast(0L).toDouble() *
+                                        rate / 1_000_000.0
+                                ).toInt().coerceIn(firstFrame, frameCount)
+                            } else {
+                                frameCount
+                            }
+                            if (lastFrame > firstFrame) {
+                                val byteStart = firstFrame * frameSize
+                                val byteEnd = lastFrame * frameSize
+                                output.write(bytes, byteStart, byteEnd - byteStart)
+                            }
+
+                            val maxDurationUs = if (endTimeUs > 0L) {
+                                min(endTimeUs - startTimeUs, MAX_DURATION_SECONDS * 1_000_000L)
+                            } else {
+                                MAX_DURATION_SECONDS * 1_000_000L
+                            }
+                            val maxBytes = (maxDurationUs.toDouble() * rate * frameSize / 1_000_000.0).toInt()
                             if (output.size() > maxBytes) {
                                 val capped = output.toByteArray().copyOf(maxBytes)
                                 output.reset()
