@@ -66,6 +66,7 @@ class _SendAudioStickerPageState extends State<SendAudioStickerPage> {
       _pairingCode = null;
     });
     try {
+      await WhatsAppAudioStickerService.instance.connect();
       final code = await WhatsAppAudioStickerService.instance.pairPhone(phone);
       if (!mounted) return;
       setState(() {
