@@ -454,6 +454,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
           index: widget.index,
           mediaPath: output,
           type: MediaType.video,
+          audioSourcePath: widget.imagePath,
+          audioStartUs: start.inMicroseconds,
+          audioEndUs: end.inMicroseconds,
         ),
       );
     } on Exception catch (e) {
