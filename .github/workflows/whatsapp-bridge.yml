@@ -1,0 +1,59 @@
+name: Build native WhatsApp bridge
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "android/whatsapp/**"
+      - "tool/build_whatsapp_bridge.sh"
+      - ".github/workflows/whatsapp-bridge.yml"
+  push:
+    branches: [main, "feat/native-whatsapp-audio-stickers"]
+    paths:
+      - "android/whatsapp/**"
+      - "tool/build_whatsapp_bridge.sh"
+      - ".github/workflows/whatsapp-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-aar:
+    name: Compile Go transport and Android AAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.4"
+          cache: true
+          cache-dependency-path: android/whatsapp/go.sum
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build transport and generate AAR
+        run: ./tool/build_whatsapp_bridge.sh
+
+      - name: Upload generated AAR
+        uses: actions/upload-artifact@v5
+        with:
+          name: whatsmeow-android-aar
+          path: android/app/libs/whatsmeow.aar
+          if-no-files-found: error
+          retention-days: 14
