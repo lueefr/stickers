@@ -246,7 +246,14 @@ class MainActivity : FlutterActivity() {
                     }
                     scope.launch(Dispatchers.IO) {
                         try {
-                            val duration = OpusAudioExporter().export(File(inputPath), File(outputPath))
+                            val startTimeUs = (args["startTimeUs"] as? Number)?.toLong() ?: 0L
+                            val endTimeUs = (args["endTimeUs"] as? Number)?.toLong() ?: 0L
+                            val duration = OpusAudioExporter().export(
+                                File(inputPath),
+                                File(outputPath),
+                                startTimeUs,
+                                endTimeUs,
+                            )
                             withContext(Dispatchers.Main) { result.success(duration) }
                         } catch (e: Exception) {
                             withContext(Dispatchers.Main) {
