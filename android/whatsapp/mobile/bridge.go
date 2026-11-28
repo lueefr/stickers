@@ -381,23 +381,26 @@ func createAudioSidecar(plaintext []byte, mediaKey []byte, expectedFileEncSHA256
 		return nil, errors.New("encrypted audio does not match the uploaded media hash")
 	}
 
-	// WhatsApp's streamingSidecar stores one truncated HMAC per 64 KiB
-	// ciphertext chunk, chained to the IV (first chunk) or prior 16 bytes.
-	chunkCount := (len(ciphertext) + sidecarChunk - 1) / sidecarChunk
+	// Match whatsmeow's streaming-sidecar algorithm over the full encrypted
+	// upload, including the final ten-byte media MAC appended after ciphertext.
+	encryptedStream := make([]byte, 0, len(ciphertext)+len(mediaTag))
+	encryptedStream = append(encryptedStream, ciphertext...)
+	encryptedStream = append(encryptedStream, mediaTag...)
+	chunkCount := (len(encryptedStream) + sidecarChunk - 1) / sidecarChunk
 	sidecar := make([]byte, 0, chunkCount*10)
-	for offset := 0; offset < len(ciphertext); offset += sidecarChunk {
+	for offset := 0; offset < len(encryptedStream); offset += sidecarChunk {
 		previous := iv
 		if offset > 0 {
-			previous = ciphertext[offset-16 : offset]
+			previous = encryptedStream[offset-16 : offset]
 		}
 		end := offset + sidecarChunk
-		if end > len(ciphertext) {
-			end = len(ciphertext)
+		if end > len(encryptedStream) {
+			end = len(encryptedStream)
 		}
 
 		chunkMAC := hmac.New(sha256.New, macKey)
 		_, _ = chunkMAC.Write(previous)
-		_, _ = chunkMAC.Write(ciphertext[offset:end])
+		_, _ = chunkMAC.Write(encryptedStream[offset:end])
 		sidecar = append(sidecar, chunkMAC.Sum(nil)[:10]...)
 	}
 	return sidecar, nil
