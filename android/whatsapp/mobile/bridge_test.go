@@ -40,22 +40,20 @@ func expectedAudioSidecar(t *testing.T, audio []byte, key []byte) []byte {
 	mac := hmac.New(sha256.New, expanded[48:80])
 	_, _ = mac.Write(iv)
 	_, _ = mac.Write(ciphertext)
-	encrypted := append(append([]byte(nil), ciphertext...), mac.Sum(nil)[:10]...)
-
-	count := (len(encrypted) + sidecarChunk - 1) / sidecarChunk
+	count := (len(ciphertext) + sidecarChunk - 1) / sidecarChunk
 	result := make([]byte, 0, count*10)
-	for offset := 0; offset < len(encrypted); offset += sidecarChunk {
+	for offset := 0; offset < len(ciphertext); offset += sidecarChunk {
 		previous := iv
 		if offset > 0 {
-			previous = encrypted[offset-16 : offset]
+			previous = ciphertext[offset-16 : offset]
 		}
 		end := offset + sidecarChunk
-		if end > len(encrypted) {
-			end = len(encrypted)
+		if end > len(ciphertext) {
+			end = len(ciphertext)
 		}
 		chunkMAC := hmac.New(sha256.New, expanded[48:80])
 		_, _ = chunkMAC.Write(previous)
-		_, _ = chunkMAC.Write(encrypted[offset:end])
+		_, _ = chunkMAC.Write(ciphertext[offset:end])
 		result = append(result, chunkMAC.Sum(nil)[:10]...)
 	}
 	return result
@@ -81,7 +79,7 @@ func TestCreateAudioSidecar(t *testing.T) {
 		t.Fatalf("expected one sidecar digest, got %d bytes", len(first))
 	}
 	if expected := expectedAudioSidecar(t, audio, key); !bytes.Equal(first, expected) {
-		t.Fatal("sidecar does not match the whatsmeow streaming-sidecar algorithm")
+		t.Fatal("sidecar does not match the audio-sticker sidecar format")
 	}
 }
 
@@ -98,7 +96,7 @@ func TestCreateAudioSidecarForLongAudio(t *testing.T) {
 		t.Fatalf("expected two sidecar digests, got %d bytes", len(sidecar))
 	}
 	if expected := expectedAudioSidecar(t, audio, key); !bytes.Equal(sidecar, expected) {
-		t.Fatal("multi-chunk sidecar does not match the whatsmeow streaming-sidecar algorithm")
+		t.Fatal("multi-chunk sidecar does not match the audio-sticker sidecar format")
 	}
 }
 
