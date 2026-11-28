@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(UnstableApi::class)
 class MainActivity : FlutterActivity() {
     private val METHOD_CHANNEL_NAME = "de.loicezt.stickers/methods"
     private val TRIM_CHANNEL_NAME = "de.loicezt.stickers/progress_trim"
@@ -231,7 +232,6 @@ class MainActivity : FlutterActivity() {
                     result.success(null)
                 }
 
-                @OptIn(UnstableApi::class)
                 "encodeAudioOpus" -> {
                     val args = call.arguments as? Map<*, *>
                     val inputPath = args?.get("inputFile") as? String
