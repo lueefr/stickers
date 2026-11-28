@@ -91,12 +91,13 @@ class OpusAudioExporter {
                             ?: throw IllegalStateException("Decoder input buffer is unavailable")
                         inputBuffer.clear()
                         val size = extractor.readSampleData(inputBuffer, 0)
-                        if (size < 0) {
+                        val sampleTimeUs = extractor.sampleTime
+                        if (size < 0 || (endTimeUs > 0L && sampleTimeUs >= endTimeUs)) {
                             decoder.queueInputBuffer(
                                 inputIndex,
                                 0,
                                 0,
-                                0L,
+                                endTimeUs,
                                 MediaCodec.BUFFER_FLAG_END_OF_STREAM,
                             )
                             inputDone = true
@@ -105,7 +106,7 @@ class OpusAudioExporter {
                                 inputIndex,
                                 0,
                                 size,
-                                extractor.sampleTime,
+                                sampleTimeUs,
                                 0,
                             )
                             extractor.advance()
