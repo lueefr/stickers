@@ -503,7 +503,7 @@ else if (videoController != null)
   }
 
   Future<void> sendAudioSticker(BuildContext context) async {
-    if (!_ready || _exporting || widget.mediaType != MediaType.video) return;
+    if (_exporting || widget.mediaType != MediaType.video || !_source.existsSync()) return;
     setState(() => _exporting = true);
     try {
       _controller?.pause();
