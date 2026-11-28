@@ -368,7 +368,12 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                     const SizedBox(height: 4),
                     OutlinedButton.icon(
                       onPressed: _isStretching || _isCropping ? null : _stretchToSquare,
-                      icon: const Icon(Icons.aspect_ratio),
+                      icon: _isStretching
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.aspect_ratio),
                       label: Text(l10n.stretchToSquare),
                     ),
                     const SizedBox(height: 6),
