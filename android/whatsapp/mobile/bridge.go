@@ -141,17 +141,26 @@ func (b *Bridge) watchPairing(channel <-chan whatsmeow.QRChannelItem) {
 		case whatsmeow.QRChannelEventError:
 			b.mu.Lock()
 			b.status = "error"
+			b.connectStarted = false
 			b.mu.Unlock()
 		case "timeout":
 			b.mu.Lock()
 			b.status = "disconnected"
+			b.connectStarted = false
 			b.mu.Unlock()
 		case "err-client-outdated":
 			b.mu.Lock()
 			b.status = "client_outdated"
+			b.connectStarted = false
 			b.mu.Unlock()
 		}
 	}
+	b.mu.Lock()
+	if b.client != nil && b.client.Store.ID == nil && !b.client.IsConnected() {
+		b.status = "disconnected"
+		b.connectStarted = false
+	}
+	b.mu.Unlock()
 }
 
 // PairPhone requests an eight-character code. Enter it in WhatsApp on this
