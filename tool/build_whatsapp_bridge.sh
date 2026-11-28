@@ -31,4 +31,4 @@ gomobile bind \
   -androidapi 24 \
   -javapkg de.loicezt.stickers.whatsapp \
   -o "$AAR_DIR/whatsmeow.aar" \
-  .
+  ./mobile
