@@ -37,12 +37,25 @@ class EditPage extends StatefulWidget {
   final StickerPack pack;
   final int index;
 
-  const EditPage(this.pack, this.index, this.imagePath, this.mediaType, {super.key, this.popCount = 2});
+  const EditPage(
+    this.pack,
+    this.index,
+    this.imagePath,
+    this.mediaType, {
+    super.key,
+    this.popCount = 2,
+    this.audioSourcePath,
+    this.audioStartUs = 0,
+    this.audioEndUs = 0,
+  });
 
   static const routeName = "/edit";
 
   final MediaType mediaType;
   final int popCount;
+  final String? audioSourcePath;
+  final int audioStartUs;
+  final int audioEndUs;
 
   @override
   State<EditPage> createState() => _EditPageState();
@@ -516,8 +529,10 @@ else if (videoController != null)
       await webpFile.writeAsBytes(webpData, flush: true);
 
       final durationSeconds = await WhatsAppAudioStickerService.instance.encodeAudioOpus(
-        inputFile: _source.path,
+        inputFile: widget.audioSourcePath ?? _source.path,
         outputFile: audioFile.path,
+        startTimeUs: widget.audioStartUs,
+        endTimeUs: widget.audioEndUs,
       );
       if (!context.mounted) return;
 
