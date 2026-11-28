@@ -227,7 +227,6 @@ Java_de_loicezt_stickers_video_LibWebP_nativeTransformAnimated(
     uint8_t *decodedFrame = nullptr;
     int frameEndTimestamp = 0;
     int frameStartTimestamp = 0;
-    int lastFrameDuration = 40;
     int frameCount = 0;
     bool success = true;
 
@@ -241,7 +240,6 @@ Java_de_loicezt_stickers_video_LibWebP_nativeTransformAnimated(
 
         int nextTimestamp = frameEndTimestamp;
         if (nextTimestamp <= frameStartTimestamp) nextTimestamp = frameStartTimestamp + 1;
-        lastFrameDuration = std::max(1, nextTimestamp - frameStartTimestamp);
 
         if (!transformFrame(
                 decodedFrame,
@@ -286,9 +284,11 @@ Java_de_loicezt_stickers_video_LibWebP_nativeTransformAnimated(
     int durationMs = 0;
     const WebPDemuxer *demuxer = WebPAnimDecoderGetDemuxer(decoder);
     if (demuxer != nullptr) durationMs = WebPDemuxGetI(demuxer, WEBP_FF_DURATION);
-    int endTimestamp = durationMs > frameStartTimestamp
+    // The decoder timestamps are cumulative frame-end times, so after the
+    // loop frameStartTimestamp already equals the animation's total duration.
+    const int endTimestamp = durationMs > frameStartTimestamp
             ? durationMs
-            : frameStartTimestamp + lastFrameDuration;
+            : frameStartTimestamp;
     if (success && frameCount > 0 &&
         !WebPAnimEncoderAdd(encoder, nullptr, endTimestamp, nullptr)) {
         LOGE("Could not finish animated WebP encoding: %s", WebPAnimEncoderGetError(encoder));
