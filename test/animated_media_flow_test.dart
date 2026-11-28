@@ -185,7 +185,6 @@ void main() {
 
   testWidgets('animated WebP crop preserves crop settings in the native request', (tester) async {
     final input = File('${tmp.path}/animated.webp');
-    await input.writeAsBytes(base64Decode(_kPng1x1));
     const channel = MethodChannel('de.loicezt.stickers/methods');
     Map<Object?, Object?>? received;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
@@ -197,12 +196,16 @@ void main() {
     addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null));
 
-    final data = await AnimatedWebPCropService().transform(
-      inputFile: input.path,
-      rotationDegrees: 90,
-      cropRect: const Rect.fromLTRB(12, 24, 400, 480),
-      stretchToSquare: true,
-    );
+    late Uint8List data;
+    await tester.runAsync(() async {
+      await input.writeAsBytes(base64Decode(_kPng1x1));
+      data = await AnimatedWebPCropService().transform(
+        inputFile: input.path,
+        rotationDegrees: 90,
+        cropRect: const Rect.fromLTRB(12, 24, 400, 480),
+        stretchToSquare: true,
+      );
+    });
 
     expect(data, base64Decode(_kPng1x1));
     expect(received?['hasCropRect'], true);
