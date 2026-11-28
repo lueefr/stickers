@@ -45,6 +45,7 @@ class CropAndScaleService {
     required Duration end,
     int rotationDegrees = 0,
     bool cropToSquare = true,
+    bool stretchToSquare = false,
   }) async {
     await _methodChannel.invokeMethod<void>('startTrim', {
         'inputFile': inputFile,
@@ -53,6 +54,7 @@ class CropAndScaleService {
         'endTimeUs': end.inMicroseconds.toString(),
         'rotationDegrees': rotationDegrees.toString(),
         'cropToSquare': cropToSquare.toString(),
+        'stretchToSquare': stretchToSquare.toString(),
       });
   }
 

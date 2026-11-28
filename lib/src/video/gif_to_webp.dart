@@ -14,19 +14,21 @@ class GifToWebPService {
   /// Returns the length of the *source* GIF in milliseconds, so the caller can
   /// tell the user when only a part of it became a sticker. Older native builds
   /// do not report it and a GIF without a duration returns 0.
+  /// [fitMode] selects whether to crop, preserve the full frame, or stretch it.
   Future<int> convert({
     required String inputFile,
     required String outputFile,
     required double quality,
     required int fps,
     int maxDurationMs = maxAnimatedStickerDurationMs,
-    bool cropToSquare = true,
+    AnimatedFit fitMode = AnimatedFit.fill,
   }) async {
     final sourceDurationMs = await _methodChannel.invokeMethod<int>('convertGif', {
       'inputFile': inputFile,
       'outputFile': outputFile,
       'fps': fps,
-      'cropToSquare': cropToSquare,
+      'cropToSquare': fitMode == AnimatedFit.fill,
+      'stretchToSquare': fitMode == AnimatedFit.stretch,
       'maxDurationMs': maxDurationMs,
       'config': WebPConfig(
         lossless: false,

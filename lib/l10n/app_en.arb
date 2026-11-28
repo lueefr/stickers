@@ -224,5 +224,8 @@
   "cropReset": "Reset",
   "cropFill": "Fill square",
   "cropFit": "Fit whole frame",
-  "cropGifModeTitle": "Crop animated GIF"
+  "cropGifModeTitle": "Crop animated GIF",
+  "cropFillShort": "Fill",
+  "cropFitShort": "Fit",
+  "stretchShort": "Stretch"
 }

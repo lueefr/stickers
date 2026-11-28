@@ -12,6 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
+import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
 import de.loicezt.stickers.video.WebPConfig
 import io.flutter.embedding.android.FlutterActivity
@@ -58,6 +59,7 @@ class MainActivity : FlutterActivity() {
     private val overlayAndEncodeDelegate = lazy { OverlayAndEncode() }
     private val overlayAndEncode by overlayAndEncodeDelegate
     private val gifToWebP by lazy { GifToWebP() }
+    private val animatedWebP by lazy { LibWebP() }
     private val scope = CoroutineScope(
         Dispatchers.Main + SupervisorJob()
     )
@@ -90,8 +92,55 @@ class MainActivity : FlutterActivity() {
                     val endTimeUs = args["endTimeUs"]!!.toLong()
                     val rotationDegrees = args["rotationDegrees"]?.toInt() ?: 0
                     val cropToSquare = args["cropToSquare"]?.toBooleanStrictOrNull() ?: true
-                    cropAndScale.start(inputFile, outputFile, startTimeUs, endTimeUs, 24, rotationDegrees, cropToSquare)
+                    val stretchToSquare = args["stretchToSquare"]?.toBooleanStrictOrNull() ?: false
+                    cropAndScale.start(inputFile, outputFile, startTimeUs, endTimeUs, 24, rotationDegrees, cropToSquare, stretchToSquare)
                     result.success(null)
+                }
+
+                "transformAnimatedWebP" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.error("INVALID_ARGUMENTS", "Arguments must be a map", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.Default) {
+                        try {
+                            val inputFile = File(args["inputFile"] as? String
+                                ?: throw IllegalArgumentException("Missing input file"))
+                            val outputFile = File(args["outputFile"] as? String
+                                ?: throw IllegalArgumentException("Missing output file"))
+                            if (!inputFile.isFile) {
+                                throw IllegalArgumentException("Animated WebP input file is unavailable")
+                            }
+                            val cropLeft = (args["cropLeft"] as? Number)?.toFloat() ?: 0f
+                            val cropTop = (args["cropTop"] as? Number)?.toFloat() ?: 0f
+                            val cropRight = (args["cropRight"] as? Number)?.toFloat() ?: 0f
+                            val cropBottom = (args["cropBottom"] as? Number)?.toFloat() ?: 0f
+                            val hasCropRect = args["hasCropRect"] as? Boolean ?: false
+                            val rotationDegrees = (args["rotationDegrees"] as? Number)?.toFloat() ?: 0f
+                            val stretchToSquare = args["stretchToSquare"] as? Boolean ?: false
+                            val quality = (args["quality"] as? Number)?.toFloat() ?: 70f
+
+                            val data = animatedWebP.nativeTransformAnimated(
+                                inputFile.readBytes(),
+                                cropLeft,
+                                cropTop,
+                                cropRight,
+                                cropBottom,
+                                hasCropRect,
+                                rotationDegrees,
+                                stretchToSquare,
+                                quality
+                            ) ?: throw IllegalStateException("Native animated WebP transformation failed")
+                            outputFile.parentFile?.mkdirs()
+                            outputFile.writeBytes(data)
+                            withContext(Dispatchers.Main) { result.success(data.size) }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("ANIMATED_WEBP_TRANSFORM_FAILED", e.message, null)
+                            }
+                        }
+                    }
                 }
 
                 "convertGif" -> {
@@ -125,7 +174,8 @@ class MainActivity : FlutterActivity() {
                             val sourceDurationMs =
                                 gifToWebP.convert(
                                     inputFile, outputFile, config, fps, maxDurationMs,
-                                    args["cropToSquare"] as? Boolean ?: true
+                                    args["cropToSquare"] as? Boolean ?: true,
+                                    args["stretchToSquare"] as? Boolean ?: false
                                 )
                             // The method channel result has to be delivered on the
                             // platform thread.

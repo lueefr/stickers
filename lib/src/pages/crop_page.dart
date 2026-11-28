@@ -10,6 +10,7 @@ import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/pages/default_page.dart';
+import 'package:stickers/src/video/animated_webp_crop.dart';
 
 class CropPage extends StatefulWidget {
   final StickerPack pack;
@@ -87,6 +88,19 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(AppLocalizations.of(context)!.stickerAlreadyFillsSquare)),
         );
+        return;
+      }
+
+      if (widget.pack.animated) {
+        final stretched = await AnimatedWebPCropService().transform(
+          inputFile: widget.imagePath,
+          rotationDegrees: rotation,
+          cropRect: region,
+          stretchToSquare: true,
+        );
+        await addToPack(widget.pack, widget.index, stretched);
+        if (!mounted) return;
+        Navigator.of(context).pop();
         return;
       }
 
@@ -173,6 +187,18 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
 
     setState(() => _isCropping = true);
     try {
+      if (widget.pack.animated) {
+        final result = await AnimatedWebPCropService().transform(
+          inputFile: widget.imagePath,
+          cropRect: rect,
+          rotationDegrees: _editorController.rotateDegrees,
+        );
+        await addToPack(widget.pack, widget.index, result);
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        return;
+      }
+
       final result = await cropSticker(
         rect, editor.rawImageData, widget.pack, widget.index, _editorController.rotateDegrees,
       );
@@ -342,7 +368,12 @@ class _CropPageState extends State<CropPage> with TickerProviderStateMixin {
                     const SizedBox(height: 4),
                     OutlinedButton.icon(
                       onPressed: _isStretching || _isCropping ? null : _stretchToSquare,
-                      icon: const Icon(Icons.aspect_ratio),
+                      icon: _isStretching
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.aspect_ratio),
                       label: Text(l10n.stretchToSquare),
                     ),
                     const SizedBox(height: 6),

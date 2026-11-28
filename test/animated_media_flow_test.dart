@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +13,9 @@ import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
+import 'package:stickers/src/video/common.dart';
+import 'package:stickers/src/video/gif_to_webp.dart';
+import 'package:stickers/src/video/animated_webp_crop.dart';
 import 'package:stickers/src/video/media_sources.dart';
 
 /// 1x1 transparent PNG, just so Image.file has something to decode.
@@ -156,6 +160,64 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('GIF stretch mode is passed to the native encoder', (tester) async {
+    const channel = MethodChannel('de.loicezt.stickers/methods');
+    Map<Object?, Object?>? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'convertGif') return null;
+      received = call.arguments as Map<Object?, Object?>;
+      return 1000;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    final duration = await GifToWebPService().convert(
+      inputFile: '/tmp/animation.gif',
+      outputFile: '/tmp/animation.webp',
+      quality: 60,
+      fps: 12,
+      fitMode: AnimatedFit.stretch,
+    );
+
+    expect(duration, 1000);
+    expect(received?['cropToSquare'], false);
+    expect(received?['stretchToSquare'], true);
+  });
+
+  testWidgets('animated WebP crop preserves crop settings in the native request', (tester) async {
+    final input = File('${tmp.path}/animated.webp');
+    const channel = MethodChannel('de.loicezt.stickers/methods');
+    Map<Object?, Object?>? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'transformAnimatedWebP') return null;
+      received = call.arguments as Map<Object?, Object?>;
+      await File(received!['outputFile']! as String).writeAsBytes(base64Decode(_kPng1x1));
+      return 4;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    late Uint8List data;
+    await tester.runAsync(() async {
+      await input.writeAsBytes(base64Decode(_kPng1x1));
+      data = await AnimatedWebPCropService().transform(
+        inputFile: input.path,
+        rotationDegrees: 90,
+        cropRect: const Rect.fromLTRB(12, 24, 400, 480),
+        stretchToSquare: true,
+      );
+    });
+
+    expect(data, base64Decode(_kPng1x1));
+    expect(received?['hasCropRect'], true);
+    expect(received?['cropLeft'], 12.0);
+    expect(received?['cropTop'], 24.0);
+    expect(received?['cropRight'], 400.0);
+    expect(received?['cropBottom'], 480.0);
+    expect(received?['rotationDegrees'], 90.0);
+    expect(received?['stretchToSquare'], true);
+  });
+
   testWidgets('a static pack offers video and GIF as sticker sources', (tester) async {
     await tester.pumpWidget(app(
       onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => StickerPackPage(pack, () {})),
@@ -242,6 +304,7 @@ void main() {
       final args = call.arguments as Map<Object?, Object?>;
       expect(args['maxDurationMs'], 10 * 1000, reason: 'the native side is told the limit too');
       expect(args['cropToSquare'], true);
+      expect(args['stretchToSquare'], false);
       await File(args['outputFile']! as String).writeAsBytes(base64Decode(_kPng1x1));
       return 12000;
     });
@@ -267,7 +330,7 @@ void main() {
     await confirmCreatePackDialog(tester, title: 'GIF pack');
     final pickerShown = await pumpUntil(
       tester,
-      () => find.text('Fill square').evaluate().isNotEmpty,
+      () => find.text('Fill').evaluate().isNotEmpty,
     );
     expect(pickerShown, isTrue, reason: 'GIF crop choices must appear after creating the pack');
     await tester.pumpAndSettle();
@@ -314,6 +377,7 @@ void main() {
       conversions++;
       final args = call.arguments as Map<Object?, Object?>;
       expect(args['cropToSquare'], false);
+      expect(args['stretchToSquare'], false);
       await File(args['outputFile']! as String).writeAsBytes(base64Decode(_kPng1x1));
       return 3000;
     });
@@ -333,11 +397,11 @@ void main() {
     await tester.tap(find.text('GIF'));
     final pickerShown = await pumpUntil(
       tester,
-      () => find.text('Fit whole frame').evaluate().isNotEmpty,
+      () => find.text('Fit').evaluate().isNotEmpty,
     );
     expect(pickerShown, isTrue, reason: 'GIF crop choices must appear before converting');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fit whole frame'));
+    await tester.tap(find.text('Fit'));
     await tester.pump();
     await tester.tap(find.text('Done').last);
     await tester.pump();

@@ -85,6 +85,7 @@ data class WebPConfig(
     }
 }
 
+@Keep
 class LibWebP {
     /**
      * Retrieves the width and height of a WebP image.
@@ -92,6 +93,22 @@ class LibWebP {
      * @return An IntArray containing [width, height], or null on failure.
      */
     external fun nativeGetInfo(data: ByteArray): IntArray?
+
+    /**
+     * Crops, rotates or stretches every frame of an animated WebP.
+     * @return The transformed animated WebP bytes, or null on failure.
+     */
+    external fun nativeTransformAnimated(
+        data: ByteArray,
+        cropLeft: Float,
+        cropTop: Float,
+        cropRight: Float,
+        cropBottom: Float,
+        hasCropRect: Boolean,
+        rotationDegrees: Float,
+        stretchToSquare: Boolean,
+        quality: Float
+    ): ByteArray?
 
     /**
      * Decodes a WebP image into a pre-allocated raw RGBA pixel buffer.
