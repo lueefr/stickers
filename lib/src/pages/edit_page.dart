@@ -530,13 +530,15 @@ else if (videoController != null)
       final overlay = await _renderOverlay();
       final webpData = await exportAnimatedSticker(overlay, context);
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      webpFile = File('$mediaCacheDir/audio_sticker_$timestamp.webp');
-      audioFile = File('$mediaCacheDir/audio_sticker_$timestamp.ogg');
-      await webpFile.writeAsBytes(webpData, flush: true);
+      final outputWebp = File('$mediaCacheDir/audio_sticker_$timestamp.webp');
+      final outputAudio = File('$mediaCacheDir/audio_sticker_$timestamp.ogg');
+      webpFile = outputWebp;
+      audioFile = outputAudio;
+      await outputWebp.writeAsBytes(webpData, flush: true);
 
       final durationSeconds = await WhatsAppAudioStickerService.instance.encodeAudioOpus(
         inputFile: widget.audioSourcePath ?? _source.path,
-        outputFile: audioFile.path,
+        outputFile: outputAudio.path,
         startTimeUs: widget.audioStartUs,
         endTimeUs: widget.audioEndUs,
       );
@@ -545,8 +547,8 @@ else if (videoController != null)
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => SendAudioStickerPage(
-            webpPath: webpFile.path,
-            audioPath: audioFile.path,
+            webpPath: outputWebp.path,
+            audioPath: outputAudio.path,
             durationSeconds: durationSeconds,
           ),
         ),
