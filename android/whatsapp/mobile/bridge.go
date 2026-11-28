@@ -368,8 +368,7 @@ func createAudioSidecar(plaintext []byte, mediaKey []byte, expectedFileEncSHA256
 		return nil, err
 	}
 
-	// Upload's fileEncSHA256 hashes the complete encrypted file plus its
-	// ten-byte media MAC. Verify that the media server received these exact bytes.
+	// fileEncSHA256 covers the encrypted payload and its final ten-byte media MAC.
 	mediaMAC := hmac.New(sha256.New, macKey)
 	_, _ = mediaMAC.Write(iv)
 	_, _ = mediaMAC.Write(ciphertext)
@@ -381,26 +380,23 @@ func createAudioSidecar(plaintext []byte, mediaKey []byte, expectedFileEncSHA256
 		return nil, errors.New("encrypted audio does not match the uploaded media hash")
 	}
 
-	// Match whatsmeow's streaming-sidecar algorithm over the full encrypted
-	// upload, including the final ten-byte media MAC appended after ciphertext.
-	encryptedStream := make([]byte, 0, len(ciphertext)+len(mediaTag))
-	encryptedStream = append(encryptedStream, ciphertext...)
-	encryptedStream = append(encryptedStream, mediaTag...)
-	chunkCount := (len(encryptedStream) + sidecarChunk - 1) / sidecarChunk
+	// Sound stickers use audio-specific sidecar chunks: each HMAC covers a
+	// ciphertext chunk, chained to the IV or the previous ciphertext block.
+	chunkCount := (len(ciphertext) + sidecarChunk - 1) / sidecarChunk
 	sidecar := make([]byte, 0, chunkCount*10)
-	for offset := 0; offset < len(encryptedStream); offset += sidecarChunk {
+	for offset := 0; offset < len(ciphertext); offset += sidecarChunk {
 		previous := iv
 		if offset > 0 {
-			previous = encryptedStream[offset-16 : offset]
+			previous = ciphertext[offset-16 : offset]
 		}
 		end := offset + sidecarChunk
-		if end > len(encryptedStream) {
-			end = len(encryptedStream)
+		if end > len(ciphertext) {
+			end = len(ciphertext)
 		}
 
 		chunkMAC := hmac.New(sha256.New, macKey)
 		_, _ = chunkMAC.Write(previous)
-		_, _ = chunkMAC.Write(encryptedStream[offset:end])
+		_, _ = chunkMAC.Write(ciphertext[offset:end])
 		sidecar = append(sidecar, chunkMAC.Sum(nil)[:10]...)
 	}
 	return sidecar, nil
