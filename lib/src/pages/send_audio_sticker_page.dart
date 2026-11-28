@@ -334,7 +334,12 @@ class _SendAudioStickerPageState extends State<SendAudioStickerPage> {
                       ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
-                        onPressed: !_acceptedRisk || _pairing || _connecting ? null : _pair,
+                        onPressed: !_acceptedRisk ||
+                                _pairing ||
+                                _connecting ||
+                                (_status != 'connecting' && _status != 'pairing_ready')
+                            ? null
+                            : _pair,
                         icon: _pairing
                             ? const SizedBox(
                                 width: 18,
@@ -367,7 +372,6 @@ class _SendAudioStickerPageState extends State<SendAudioStickerPage> {
                                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 3,
-                                      fontFeatures: const [],
                                     ),
                               ),
                             ],
