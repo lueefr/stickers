@@ -39,6 +39,7 @@ class AnimatedWebPCropService {
       }
       final data = await output.readAsBytes();
       if (data.lengthInBytes <= maxAnimatedStickerBytes) return data;
+      await output.delete();
     }
 
     throw StateError('The edited animated sticker still exceeds 500 KiB');
