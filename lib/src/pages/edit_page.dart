@@ -441,7 +441,11 @@ else if (videoController != null)
                   OutlinedButton.icon(
                     onPressed: _exporting ? null : () => sendAudioSticker(context),
                     icon: const Icon(Icons.music_note),
-                    label: const Text('Send as sound sticker'),
+                    label: Text(
+                      Localizations.localeOf(context).languageCode == 'pt'
+                          ? 'Enviar como figurinha sonora'
+                          : 'Send as sound sticker',
+                    ),
                   ),
                 ],
               ],
@@ -551,7 +555,9 @@ else if (videoController != null)
         await showDialog<void>(
           context: context,
           builder: (context) => ErrorDialog(
-            title: 'Could not create sound sticker',
+            title: Localizations.localeOf(context).languageCode == 'pt'
+                ? 'Não foi possível criar a figurinha sonora'
+                : 'Could not create sound sticker',
             message: e.toString(),
           ),
         );
