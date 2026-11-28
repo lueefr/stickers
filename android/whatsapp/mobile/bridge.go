@@ -1,7 +1,6 @@
 package mobile
 
 import (
-	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
