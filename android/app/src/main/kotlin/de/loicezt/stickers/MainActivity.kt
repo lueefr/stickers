@@ -442,7 +442,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun whatsappSessionFile(): File {
-        val directory = File(filesDir, "whatsapp")
+        val directory = File(noBackupFilesDir, "whatsapp")
         if (!directory.exists() && !directory.mkdirs()) {
             throw IllegalStateException("Could not create the WhatsApp session directory")
         }
