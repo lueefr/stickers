@@ -8,7 +8,6 @@ file(GLOB_RECURSE LIBWEBP_SOURCES
         "${LIBWEBP_SRC_DIR}/enc/*.c"
         "${LIBWEBP_SRC_DIR}/mux/*.c"
         "${LIBWEBP_SRC_DIR}/demux/*.c"
-        "${LIBWEBP_SRC_DIR}/demux/*.c"
         "${LIBWEBP_SRC_DIR}/utils/*.c"
         "${LIBWEBP_SRC_DIR}/dec/*.c"
         "${CMAKE_SOURCE_DIR}/libwebp/sharpyuv/*.c"
