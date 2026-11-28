@@ -14,6 +14,7 @@ import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/sticker_pack_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/gif_to_webp.dart';
+import 'package:stickers/src/video/animated_webp_crop.dart';
 import 'package:stickers/src/video/media_sources.dart';
 
 /// 1x1 transparent PNG, just so Image.file has something to decode.
@@ -179,6 +180,37 @@ void main() {
 
     expect(duration, 1000);
     expect(received?['cropToSquare'], false);
+    expect(received?['stretchToSquare'], true);
+  });
+
+  testWidgets('animated WebP crop preserves crop settings in the native request', (tester) async {
+    final input = File('${tmp.path}/animated.webp');
+    await input.writeAsBytes(base64Decode(_kPng1x1));
+    const channel = MethodChannel('de.loicezt.stickers/methods');
+    Map<Object?, Object?>? received;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'transformAnimatedWebP') return null;
+      received = call.arguments as Map<Object?, Object?>;
+      await File(received!['outputFile']! as String).writeAsBytes(base64Decode(_kPng1x1));
+      return 4;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+
+    final data = await AnimatedWebPCropService().transform(
+      inputFile: input.path,
+      rotationDegrees: 90,
+      cropRect: const Rect.fromLTRB(12, 24, 400, 480),
+      stretchToSquare: true,
+    );
+
+    expect(data, base64Decode(_kPng1x1));
+    expect(received?['hasCropRect'], true);
+    expect(received?['cropLeft'], 12.0);
+    expect(received?['cropTop'], 24.0);
+    expect(received?['cropRight'], 400.0);
+    expect(received?['cropBottom'], 480.0);
+    expect(received?['rotationDegrees'], 90.0);
     expect(received?['stretchToSquare'], true);
   });
 
