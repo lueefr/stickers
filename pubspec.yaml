@@ -41,13 +41,7 @@ dependencies:
       ref: e848b10f7be0e78dc89b0907b92859b66a12144e
       path: image_editor
   whatsapp_stickers_plus:
-    git:
-      url: https://github.com/lolocomotive/whatsapp_stickers_plus
-      # 36ab4b7 gives WhatsApp short file names for the tray icon and stickers
-      # (long names made it reject the pack with
-      # "handleStickerPackPreviewResult/failed") and fixes a double reply crash
-      # in onActivityResult that closed the app while adding a pack.
-      ref: 36ab4b7268e0e607fe9c57b8959c7c1a1b6c06f8
+    path: vendor/whatsapp_stickers_plus
   flutter_archive:
     git:
       url: https://github.com/lolocomotive/flutter_archive

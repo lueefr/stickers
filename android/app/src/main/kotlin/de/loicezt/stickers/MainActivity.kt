@@ -2,6 +2,7 @@ package de.loicezt.stickers
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -14,6 +15,7 @@ import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
+import de.loicezt.stickers.video.StickerAudio
 import de.loicezt.stickers.video.WebPConfig
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,7 +35,9 @@ class MainActivity : FlutterActivity() {
     private val TRIM_CHANNEL_NAME = "de.loicezt.stickers/progress_trim"
     private val ECODE_CHANNEL_NAME = "de.loicezt.stickers/progress_encode"
     private val INSTALL_SOURCE_REQUEST_CODE = 62001
+    private val AUDIO_CHANNEL_NAME = "de.loicezt.stickers/audio"
 
+    private var soundPlayer: MediaPlayer? = null
     private var pendingInstallFile: File? = null
     private var pendingInstallResult: MethodChannel.Result? = null
 
@@ -229,6 +233,110 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AUDIO_CHANNEL_NAME
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "validate" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_AUDIO", "O caminho do áudio é obrigatório.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val duration = StickerAudio.validate(File(path))
+                            withContext(Dispatchers.Main) { result.success(duration) }
+                        } catch (error: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("INVALID_AUDIO", error.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "extractVideoSound" -> {
+                    val inputPath = call.argument<String>("inputPath")
+                    val outputPath = call.argument<String>("outputPath")
+                    // StandardMessageCodec decodes 32-bit Dart ints as java.lang.Integer
+                    // and larger values as java.lang.Long, so accept Number here.
+                    val startTimeUs = call.argument<Number>("startTimeUs")?.toLong()
+                    val endTimeUs = call.argument<Number>("endTimeUs")?.toLong()
+                    if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank() ||
+                        startTimeUs == null || endTimeUs == null
+                    ) {
+                        result.error("INVALID_ARGUMENTS", "Faltam os caminhos ou o intervalo do vídeo.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val output = StickerAudio.extractVideoSound(
+                                File(inputPath),
+                                File(outputPath),
+                                startTimeUs,
+                                endTimeUs
+                            )
+                            withContext(Dispatchers.Main) {
+                                result.success(output?.absolutePath)
+                            }
+                        } catch (error: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("AUDIO_EXTRACTION_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "play" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank() || !File(path).isFile) {
+                        result.error("AUDIO_NOT_FOUND", "O arquivo de áudio não está disponível.", null)
+                        return@setMethodCallHandler
+                    }
+                    soundPlayer?.release()
+                    val player = MediaPlayer()
+                    soundPlayer = player
+                    player.setOnPreparedListener {
+                        if (soundPlayer === player) {
+                            player.start()
+                            result.success(null)
+                        }
+                    }
+                    player.setOnCompletionListener {
+                        if (soundPlayer === player) {
+                            player.release()
+                            soundPlayer = null
+                        }
+                    }
+                    player.setOnErrorListener { _, what, extra ->
+                        if (soundPlayer === player) {
+                            player.release()
+                            soundPlayer = null
+                        }
+                        result.error("AUDIO_PREVIEW_FAILED", "Falha ao reproduzir o áudio ($what/$extra).", null)
+                        true
+                    }
+                    try {
+                        player.setDataSource(path)
+                        player.prepareAsync()
+                    } catch (error: Exception) {
+                        player.release()
+                        soundPlayer = null
+                        result.error("AUDIO_PREVIEW_FAILED", error.message, null)
+                    }
+                }
+
+                "stop" -> {
+                    soundPlayer?.release()
+                    soundPlayer = null
+                    result.success(null)
+                }
+
+                else -> result.notImplemented()
+            }
+        }
+
         // 2. Setup the EventChannel to stream updates to Flutter
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -390,6 +498,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        soundPlayer?.release()
+        soundPlayer = null
         super.onDestroy()
         if (cropAndScaleDelegate.isInitialized()) cropAndScale.release()
         // Cancelling the encode also releases the native WebP encoder it holds:

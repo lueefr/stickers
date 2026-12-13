@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
@@ -18,6 +19,9 @@ enum StickerSheetAction {
   /// Pick new media and put it in the same slot, replacing the old file while
   /// keeping the position and the associated emojis.
   replace,
+
+  /// Attach, replace, preview or remove the sound associated with this sticker.
+  sound,
 }
 
 /// The widget shown when a sticker is tapped inside a pack page.
@@ -122,6 +126,14 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                 ),
               ],
             ),
+            if (defaultTargetPlatform == TargetPlatform.android) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).pop(StickerSheetAction.sound),
+                icon: const Icon(Icons.volume_up),
+                label: const Text("Manage sound"),
+              ),
+            ],
             const SizedBox(height: 16),
             Form(
               key: formKey,
@@ -152,6 +164,8 @@ class _EditStickerDialogState extends State<EditStickerDialog> {
                     onPressed: () {
                       Navigator.of(context).pop();
                       File(widget.pack.stickers[widget.index].source).delete();
+                      final sound = widget.pack.stickers[widget.index].soundSource;
+                      if (sound != null) File(sound).delete();
                       widget.pack.stickers.removeAt(widget.index);
                       widget.pack.onEdit();
                     },

@@ -6,6 +6,7 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 class StickerPack {
@@ -59,7 +60,21 @@ class StickerPack {
     );
 
     for (var sticker in stickers) {
-      stickerPack.addSticker(sticker.getWhatsappStickerImage(), sticker.emojis);
+      final soundSource = sticker.soundSource;
+      final WhatsappStickerSound? sound;
+      if (soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
+        await StickerAudioService.validate(soundSource);
+        sound = WhatsappStickerSound.fromFile(soundSource);
+      } else {
+        // Keep cross-platform backups usable: iOS sends the sticker image and
+        // retains its sidecar locally, but omits sound until native support exists.
+        sound = null;
+      }
+      stickerPack.addSticker(
+        sticker.getWhatsappStickerImage(),
+        sticker.emojis,
+        sound: sound,
+      );
     }
 
     debugPrint("Adding $title ($id)  v=$imageDataVersion to Whatsapp");

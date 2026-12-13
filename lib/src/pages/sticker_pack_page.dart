@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/constants.dart';
@@ -21,6 +23,7 @@ import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/gif_to_webp.dart';
 import 'package:stickers/src/video/media_sources.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 import 'package:stickers/src/util.dart';
 import 'package:stickers/src/widgets/sticker_thumbnail.dart';
 import 'package:stickers/src/widgets/animated_fit_selector.dart';
@@ -157,6 +160,8 @@ class StickerPackPageState extends State<StickerPackPage> {
                                           // New media in the very same slot: the position
                                           // and the emojis of the sticker are kept.
                                           _replaceSticker(index);
+                                        case StickerSheetAction.sound:
+                                          _manageStickerSound(index);
                                         case null:
                                           // Dismissed, emojis saved or sticker deleted.
                                           setState(() {});
@@ -223,6 +228,62 @@ class StickerPackPageState extends State<StickerPackPage> {
         ],
       ),
     );
+  }
+
+  Future<void> _manageStickerSound(int index) async {
+    if (index < 0 || index >= widget.pack.stickers.length) return;
+    final sticker = widget.pack.stickers[index];
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.audio_file),
+              title: Text(sticker.soundSource == null ? "Add audio file" : "Replace audio file"),
+              onTap: () => Navigator.of(sheetContext).pop("pick"),
+            ),
+            if (sticker.soundSource != null)
+              ListTile(
+                leading: const Icon(Icons.play_arrow),
+                title: const Text("Preview current sound"),
+                onTap: () => Navigator.of(sheetContext).pop("play"),
+              ),
+            if (sticker.soundSource != null)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text("Remove sound"),
+                onTap: () => Navigator.of(sheetContext).pop("remove"),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    try {
+      if (action == "play" && sticker.soundSource != null) {
+        await StickerAudioService.play(sticker.soundSource!);
+        return;
+      }
+      if (action == "remove") {
+        await StickerAudioService.stop();
+        await setStickerSound(widget.pack, index, null);
+      } else if (action == "pick") {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ["opus", "m4a"],
+        );
+        final path = file?.path;
+        if (path == null) return;
+        await StickerAudioService.validate(path);
+        await setStickerSound(widget.pack, index, path);
+      }
+      if (mounted) setState(() {});
+    } on Exception catch (error) {
+      _showLoadError(error);
+    }
   }
 
   Future<void> _createSticker(int index) async {
