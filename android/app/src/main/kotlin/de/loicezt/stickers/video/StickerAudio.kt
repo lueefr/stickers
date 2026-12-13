@@ -18,7 +18,7 @@ internal object StickerAudio {
 
     fun validate(file: File): Long {
         if (!file.isFile || file.length() <= 0L || file.length() > MAX_BYTES) {
-            throw IllegalArgumentException("O áudio deve ter entre 1 byte e 1 MB.")
+            throw IllegalArgumentException("O áudio deve ter entre 1 byte e 1.000.000 bytes.")
         }
         return when (file.extension.lowercase()) {
             "opus" -> validateOpus(file)
