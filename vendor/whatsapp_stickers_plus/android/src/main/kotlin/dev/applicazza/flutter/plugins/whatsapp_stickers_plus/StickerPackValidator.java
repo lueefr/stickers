@@ -37,7 +37,7 @@ class StickerPackValidator {
     private static final int TRAY_IMAGE_FILE_SIZE_MAX_KB = 50;
     private static final int TRAY_IMAGE_DIMENSION_MIN = 24;
     private static final int TRAY_IMAGE_DIMENSION_MAX = 512;
-    private static final int SOUND_FILE_SIZE_MAX_BYTES = 1024 * 1024;
+    private static final int SOUND_FILE_SIZE_MAX_BYTES = 1_000_000;
 
     private static final int ANIMATED_STICKER_FRAME_DURATION_MIN = 8;
     private static final int ANIMATED_STICKER_TOTAL_DURATION_MAX = 10 * 1000; //ms
