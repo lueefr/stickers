@@ -33,9 +33,19 @@ internal object StickerAudio {
             throw IllegalArgumentException("O arquivo .opus não possui um contêiner Ogg válido.")
         }
 
-        val opusHead = findBytes(bytes, "OpusHead".toByteArray(Charsets.US_ASCII))
-        if (opusHead < 0 || opusHead + 12 > bytes.size) {
-            throw IllegalArgumentException("O arquivo Ogg não contém um cabeçalho Opus.")
+        val segmentCount = bytes[26].toInt() and 0xff
+        val segmentTableStart = 27
+        if (segmentCount == 0 || segmentTableStart + segmentCount > bytes.size) {
+            throw IllegalArgumentException("O arquivo Ogg não possui segmentos válidos.")
+        }
+        val firstPacketSize = bytes[segmentTableStart].toInt() and 0xff
+        val opusHead = segmentTableStart + segmentCount
+        if (firstPacketSize < 19 ||
+            !matches(bytes, opusHead, "OpusHead".toByteArray(Charsets.US_ASCII)) ||
+            opusHead + 12 > bytes.size ||
+            bytes[opusHead + 9].toInt() == 0
+        ) {
+            throw IllegalArgumentException("O arquivo Ogg não contém um cabeçalho Opus válido.")
         }
         val preSkip = (bytes[opusHead + 10].toLong() and 0xffL) or
             ((bytes[opusHead + 11].toLong() and 0xffL) shl 8)
@@ -65,7 +75,11 @@ internal object StickerAudio {
         if (lastGranule < preSkip) {
             throw IllegalArgumentException("Não foi possível ler a duração do áudio Opus.")
         }
-        val durationMs = (lastGranule - preSkip) * 1000L / OPUS_SAMPLE_RATE
+        val durationSamples = lastGranule - preSkip
+        if (durationSamples > OPUS_SAMPLE_RATE * MAX_DURATION_MS / 1000L) {
+            throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
+        }
+        val durationMs = (durationSamples * 1000L + OPUS_SAMPLE_RATE - 1L) / OPUS_SAMPLE_RATE
         requireDuration(durationMs)
         return durationMs
     }
@@ -102,7 +116,10 @@ internal object StickerAudio {
             if (!foundAudio || durationUs <= 0L) {
                 throw IllegalArgumentException("O M4A não contém uma faixa AAC válida.")
             }
-            val durationMs = durationUs / 1000L
+            if (durationUs > MAX_DURATION_MS * 1000L) {
+                throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
+            }
+            val durationMs = (durationUs + 999L) / 1000L
             requireDuration(durationMs)
             return durationMs
         } finally {
@@ -267,14 +284,6 @@ internal object StickerAudio {
     private fun matches(data: ByteArray, offset: Int, value: ByteArray): Boolean {
         if (offset < 0 || offset + value.size > data.size) return false
         return value.indices.all { data[offset + it] == value[it] }
-    }
-
-    private fun findBytes(data: ByteArray, value: ByteArray): Int {
-        if (value.isEmpty() || value.size > data.size) return -1
-        for (offset in 0..data.size - value.size) {
-            if (matches(data, offset, value)) return offset
-        }
-        return -1
     }
 
     private fun littleEndianLong(data: ByteArray, offset: Int): Long {
