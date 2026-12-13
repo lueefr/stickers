@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_editor/image_editor.dart' hide ImageSource;
 import 'package:image_picker/image_picker.dart';
 import 'package:matrix_gesture_detector/matrix_gesture_detector.dart';
@@ -23,6 +24,7 @@ import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/overlay_encode.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 import 'package:stickers/src/widgets/draw_layer.dart';
 import 'package:stickers/src/widgets/image_layer.dart';
 import 'package:stickers/src/widgets/text_layer.dart';
@@ -35,12 +37,23 @@ class EditPage extends StatefulWidget {
   final StickerPack pack;
   final int index;
 
-  const EditPage(this.pack, this.index, this.imagePath, this.mediaType, {super.key, this.popCount = 2});
+  const EditPage(
+    this.pack,
+    this.index,
+    this.imagePath,
+    this.mediaType, {
+    super.key,
+    this.popCount = 2,
+    this.soundPath,
+    this.replaceSound = false,
+  });
 
   static const routeName = "/edit";
 
   final MediaType mediaType;
   final int popCount;
+  final String? soundPath;
+  final bool replaceSound;
 
   @override
   State<EditPage> createState() => _EditPageState();
@@ -73,6 +86,13 @@ class _EditPageState extends State<EditPage> {
   void initState() {
     super.initState();
     _source = File(widget.imagePath);
+    _soundChanged = widget.replaceSound || widget.soundPath != null;
+    _soundPath = widget.replaceSound
+        ? widget.soundPath
+        : widget.soundPath ??
+            (widget.index >= 0 && widget.index < widget.pack.stickers.length
+                ? widget.pack.stickers[widget.index].soundSource
+                : null);
     if (widget.mediaType == MediaType.video) {
       final controller = VideoPlayerController.file(
         _source,
@@ -106,12 +126,16 @@ class _EditPageState extends State<EditPage> {
   final GlobalKey _rbKey = GlobalKey();
   final GlobalKey _overlayKey = GlobalKey();
   bool _exporting = false;
+  String? _soundPath;
+  bool _soundChanged = false;
+  bool _soundPlaying = false;
   VideoPlayerController? _controller;
 
   @override
   void dispose() {
     _controller?.dispose();
     _controller = null;
+    unawaited(StickerAudioService.stop().catchError((_) {}));
     _exportMessage.dispose();
     _exportProgress.dispose();
     super.dispose();
@@ -408,6 +432,52 @@ else if (videoController != null)
               duration: const Duration(milliseconds: 200),
             );
 
+            final soundControls = Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.volume_up),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text("Sticker sound"),
+                          Text(
+                            _soundPath == null
+                                ? "No sound attached"
+                                : File(_soundPath!).uri.pathSegments.last,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_soundPath != null)
+                      IconButton(
+                        tooltip: _soundPlaying ? "Stop preview" : "Play preview",
+                        onPressed: _exporting ? null : _toggleSoundPreview,
+                        icon: Icon(_soundPlaying ? Icons.stop : Icons.play_arrow),
+                      ),
+                    IconButton(
+                      tooltip: _soundPath == null ? "Add audio" : "Replace audio",
+                      onPressed: _exporting ? null : _pickSound,
+                      icon: const Icon(Icons.audio_file),
+                    ),
+                    if (_soundPath != null)
+                      IconButton(
+                        tooltip: "Remove audio",
+                        onPressed: _exporting ? null : _removeSound,
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                  ],
+                ),
+              ),
+            );
+
             var doneButton = FilledButton.icon(
               icon: const Icon(Icons.done),
               onPressed: _exporting
@@ -445,6 +515,7 @@ else if (videoController != null)
                                   editButtons,
                                   colorButtons,
                                   undoButtons,
+                                  soundControls,
                                   if (_drawing) const SizedBox(height: 12),
                                   doneButton,
                                 ],
@@ -473,6 +544,8 @@ else if (videoController != null)
                         imageDisplay,
                         undoButtons,
                         const SizedBox(height: 12),
+                        soundControls,
+                        const SizedBox(height: 12),
                         doneButton,
                       ],
                     ),
@@ -484,6 +557,70 @@ else if (videoController != null)
         ),
       ),
     );
+  }
+
+  Future<void> _pickSound() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ["opus", "m4a"],
+        withData: false,
+      );
+      final path = result?.files.single.path;
+      if (path == null) return;
+      final duration = await StickerAudioService.validate(path);
+      await StickerAudioService.stop();
+      if (!mounted) return;
+      setState(() {
+        _soundPath = path;
+        _soundChanged = true;
+        _soundPlaying = false;
+      });
+      debugPrint("Selected sticker audio: ${duration.inMilliseconds}ms");
+    } on Exception catch (error) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => ErrorDialog(
+          title: "Invalid sticker sound",
+          message: error.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleSoundPreview() async {
+    final path = _soundPath;
+    if (path == null) return;
+    try {
+      if (_soundPlaying) {
+        await StickerAudioService.stop();
+        if (mounted) setState(() => _soundPlaying = false);
+      } else {
+        await StickerAudioService.play(path);
+        if (mounted) setState(() => _soundPlaying = true);
+      }
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _soundPlaying = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => ErrorDialog(
+          title: "Audio preview failed",
+          message: error.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _removeSound() async {
+    await StickerAudioService.stop();
+    if (!mounted) return;
+    setState(() {
+      _soundPath = null;
+      _soundChanged = true;
+      _soundPlaying = false;
+    });
   }
 
   Future<void> onDone(BuildContext context) async {
@@ -509,7 +646,13 @@ else if (videoController != null)
         if (!context.mounted) return;
         data = await exportAnimatedSticker(overlay, context);
       }
-      await addToPack(widget.pack, widget.index, data);
+      await addToPack(
+        widget.pack,
+        widget.index,
+        data,
+        soundPath: _soundPath,
+        replaceSound: _soundChanged,
+      );
       if (!context.mounted) return;
       for (var i = 0; i < widget.popCount && Navigator.of(context).canPop(); i++) {
         Navigator.of(context).pop();

@@ -6,6 +6,7 @@ import 'package:stickers/src/constants.dart';
 import 'package:stickers/src/data/load_store.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 import 'package:whatsapp_stickers_plus/whatsapp_stickers.dart';
 
 class StickerPack {
@@ -59,7 +60,15 @@ class StickerPack {
     );
 
     for (var sticker in stickers) {
-      stickerPack.addSticker(sticker.getWhatsappStickerImage(), sticker.emojis);
+      final soundSource = sticker.soundSource;
+      if (soundSource != null) {
+        await StickerAudioService.validate(soundSource);
+      }
+      stickerPack.addSticker(
+        sticker.getWhatsappStickerImage(),
+        sticker.emojis,
+        sound: soundSource == null ? null : WhatsappStickerSound.fromFile(soundSource),
+      );
     }
 
     debugPrint("Adding $title ($id)  v=$imageDataVersion to Whatsapp");

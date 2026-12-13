@@ -11,6 +11,7 @@ import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
 import 'package:stickers/src/video/common.dart';
 import 'package:stickers/src/video/crop_scale.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 import 'package:stickers/src/widgets/animated_fit_selector.dart';
 import 'package:video_player/video_player.dart';
 
@@ -446,6 +447,18 @@ class _VideoCropPageState extends State<VideoCropPage> {
       } finally {
         await subscription.cancel();
       }
+      String? soundPath;
+      try {
+        soundPath = await StickerAudioService.extractVideoSound(
+          inputPath: widget.imagePath,
+          outputPath: "$mediaCacheDir/sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
+          start: start,
+          end: end,
+        );
+      } on Exception catch (error) {
+        // Unsupported source audio must not prevent the video sticker itself.
+        debugPrint("Could not extract sticker sound: $error");
+      }
       if (!mounted) return;
       Navigator.of(context).pushNamed(
         "/edit",
@@ -454,6 +467,8 @@ class _VideoCropPageState extends State<VideoCropPage> {
           index: widget.index,
           mediaPath: output,
           type: MediaType.video,
+          soundPath: soundPath,
+          replaceSound: true,
         ),
       );
     } on Exception catch (e) {

@@ -16,6 +16,13 @@ Future<void> writePackBackup(List<StickerPack> packs, Directory directory) async
       final source = '$prefix/$i.webp';
       await File(pack.stickers[i].source).copy('${directory.path}/$source');
       stickers[i]['source'] = source;
+      final soundSource = pack.stickers[i].soundSource;
+      if (soundSource != null) {
+        final extension = soundSource.split('.').last.toLowerCase();
+        final soundBackup = '$prefix/sound_$i.$extension';
+        await File(soundSource).copy('${directory.path}/$soundBackup');
+        stickers[i]['soundSource'] = soundBackup;
+      }
     }
     data['stickers'] = stickers;
     if (pack.trayIcon != null) {
@@ -51,6 +58,9 @@ Future<List<StickerPack>> readPackBackup(Directory directory) async {
       final pack = StickerPack.fromJson(entry as Map<String, dynamic>);
       for (final sticker in pack.stickers) {
         sticker.source = await _resolveFile(directory, sticker.source);
+        if (sticker.soundSource != null) {
+          sticker.soundSource = await _resolveFile(directory, sticker.soundSource!);
+        }
       }
       if (pack.trayIcon != null) {
         pack.trayIcon = await _resolveFile(directory, pack.trayIcon!);

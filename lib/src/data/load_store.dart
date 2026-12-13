@@ -15,6 +15,7 @@ import 'package:stickers/src/data/pack_backup.dart';
 import 'package:stickers/src/data/sticker.dart';
 import 'package:stickers/src/data/sticker_pack.dart';
 import 'package:stickers/src/globals.dart';
+import 'package:stickers/src/video/sticker_audio.dart';
 
 /// Alpha value (of 255) from which a pixel counts as visible content.
 ///
@@ -116,6 +117,7 @@ Future<void> importPack(File f) async {
     for (final pack in packsToAdd) {
       for (final source in [
         ...pack.stickers.map((sticker) => sticker.source),
+        ...pack.stickers.map((sticker) => sticker.soundSource).whereType<String>(),
         if (pack.trayIcon != null) pack.trayIcon!,
       ]) {
         await validateBackupFile(unzipDir, source);
@@ -131,6 +133,14 @@ Future<void> importPack(File f) async {
         final file = await File(pack.stickers[i].source)
             .copy('${destination.path}/imported_$i.webp');
         pack.stickers[i].source = file.path;
+        final soundSource = pack.stickers[i].soundSource;
+        if (soundSource != null) {
+          final extension = soundSource.split('.').last.toLowerCase();
+          final soundFile = await File(soundSource).copy(
+            '${destination.path}/imported_sound_$i.$extension',
+          );
+          pack.stickers[i].soundSource = soundFile.path;
+        }
       }
       if (pack.trayIcon != null) {
         pack.trayIcon = (await File(pack.trayIcon!)
@@ -414,7 +424,13 @@ bool _coversWholeImage(Rect rect, Size size) {
 ///
 /// Async on purpose: synchronous file I/O here would block the UI thread and
 /// drop frames right when the editor closes.
-Future<void> addToPack(StickerPack pack, int index, Uint8List data) async {
+Future<void> addToPack(
+  StickerPack pack,
+  int index,
+  Uint8List data, {
+  String? soundPath,
+  bool replaceSound = false,
+}) async {
   final dir = await Directory("$packsDir/${pack.id}").create(recursive: true);
   late final File output;
   if (index == 30) {
@@ -425,8 +441,15 @@ Future<void> addToPack(StickerPack pack, int index, Uint8List data) async {
     output = File("${dir.path}/sticker_${index}_${DateTime.now().millisecondsSinceEpoch}.webp");
     await output.writeAsBytes(data);
     if (index >= 0 && index < pack.stickers.length) {
-      final oldSource = pack.stickers[index].source;
-      pack.stickers[index].source = output.path;
+      final current = pack.stickers[index];
+      final oldSource = current.source;
+      final oldSound = current.soundSource;
+      final updateSound = replaceSound || soundPath != null;
+      final nextSound = updateSound
+          ? await _storeStickerSound(dir, index, soundPath)
+          : oldSound;
+      current.source = output.path;
+      if (updateSound) current.soundSource = nextSound;
       try {
         final oldFile = File(oldSource);
         if (await oldFile.exists() && oldFile.path != output.path) {
@@ -435,8 +458,15 @@ Future<void> addToPack(StickerPack pack, int index, Uint8List data) async {
       } on FileSystemException catch (_) {
         // The sticker may point at an imported or shared file that is no longer writable.
       }
+      if (updateSound && oldSound != null && oldSound != nextSound) {
+        try {
+          final oldFile = File(oldSound);
+          if (await oldFile.exists()) await oldFile.delete();
+        } on FileSystemException catch (_) {}
+      }
     } else {
-      pack.stickers.add(Sticker(output.path, ["❤"]));
+      final sound = await _storeStickerSound(dir, index, soundPath);
+      pack.stickers.add(Sticker(output.path, ["❤"], soundSource: sound));
     }
   }
   pack.onEdit();
@@ -474,4 +504,37 @@ Future<File> saveTemp(Uint8List data) async {
   File output = File("$mediaCacheDir/${DateTime.now().millisecondsSinceEpoch}.tmp.webp");
   await output.writeAsBytes(data);
   return output;
+}
+
+
+/// Copies a supported sound into the owning pack directory.
+Future<String?> _storeStickerSound(Directory directory, int index, String? source) async {
+  if (source == null) return null;
+  final extension = source.split('.').last.toLowerCase();
+  if (extension != 'opus' && extension != 'm4a') {
+    throw const FormatException('O áudio deve estar no formato .opus ou .m4a');
+  }
+  final output = File(
+    '${directory.path}/sound_${index}_${DateTime.now().millisecondsSinceEpoch}.$extension',
+  );
+  await File(source).copy(output.path);
+  return output.path;
+}
+
+/// Adds, replaces or removes the sound associated with an existing sticker.
+Future<void> setStickerSound(StickerPack pack, int index, String? source) async {
+  if (index < 0 || index >= pack.stickers.length) return;
+  final directory = await Directory('$packsDir/${pack.id}').create(recursive: true);
+  final sticker = pack.stickers[index];
+  final oldSound = sticker.soundSource;
+  if (source != null) await StickerAudioService.validate(source);
+  sticker.soundSource = await _storeStickerSound(directory, index, source);
+  if (oldSound != null && oldSound != sticker.soundSource) {
+    try {
+      final file = File(oldSound);
+      if (await file.exists()) await file.delete();
+    } on FileSystemException catch (_) {}
+  }
+  pack.onEdit();
+  await savePacks(packs);
 }
