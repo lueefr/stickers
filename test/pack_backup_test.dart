@@ -49,6 +49,33 @@ void main() {
     expect(jsonEncode([first.toJson(), second.toJson()]), original);
   });
 
+
+  test('sticker sound is included in backups and restored beside its sticker', () async {
+    final pack = await makePack('Com som', [7, 8, 9]);
+    final sound = await File('${work.path}/voice.opus').writeAsBytes([1, 2, 3, 4]);
+    pack.stickers.single.soundSource = sound.path;
+
+    await writePackBackup([pack], backup);
+    final manifest = jsonDecode(await File('${backup.path}/packs.json').readAsString()) as Map;
+    final sticker = (manifest['packs'] as List).single['stickers'].single as Map;
+    expect(sticker['soundSource'], 'pack_0/sound_0.opus');
+
+    final restored = await readPackBackup(backup);
+    final restoredSound = restored.single.stickers.single.soundSource;
+    expect(restoredSound, isNotNull);
+    expect(await File(restoredSound!).readAsBytes(), [1, 2, 3, 4]);
+    expect(restored.single.stickers.single.source, isNot(pack.stickers.single.source));
+  });
+
+  test('old sticker metadata without a sound remains compatible', () {
+    final sticker = Sticker.fromJson({
+      'source': '${work.path}/old.webp',
+      'emojis': ['❤'],
+    });
+    expect(sticker.soundSource, isNull);
+    expect(sticker.toJson()['soundSource'], isNull);
+  });
+
   test('legacy single-pack archive is still supported', () async {
     final pack = await makePack('Legacy', [1]);
     final data = pack.toJson();
