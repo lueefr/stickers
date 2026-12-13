@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
@@ -270,12 +271,11 @@ class StickerPackPageState extends State<StickerPackPage> {
         await StickerAudioService.stop();
         await setStickerSound(widget.pack, index, null);
       } else if (action == "pick") {
-        final result = await FilePicker.platform.pickFiles(
+        final file = await FilePicker.pickFile(
           type: FileType.custom,
           allowedExtensions: const ["opus", "m4a"],
-          withData: false,
         );
-        final path = result?.files.single.path;
+        final path = file?.path;
         if (path == null) return;
         await StickerAudioService.validate(path);
         await setStickerSound(widget.pack, index, path);
