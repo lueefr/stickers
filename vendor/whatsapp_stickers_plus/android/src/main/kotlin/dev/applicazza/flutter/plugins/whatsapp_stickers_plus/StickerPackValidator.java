@@ -194,7 +194,7 @@ class StickerPackValidator {
             if (bytes.length == 0 || bytes.length > SOUND_FILE_SIZE_MAX_BYTES) {
                 throw new InvalidPackException(
                         InvalidPackException.OTHER,
-                        "sticker sound must be between 1 byte and 1 MB");
+                        "sticker sound must be between 1 byte and 1,000,000 bytes");
             }
             final String header = new String(
                     bytes, 0, Math.min(bytes.length, 64),
