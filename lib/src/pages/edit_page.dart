@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:file_picker/file_picker.dart';
@@ -563,12 +564,11 @@ else if (videoController != null)
 
   Future<void> _pickSound() async {
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ["opus", "m4a"],
-        withData: false,
       );
-      final path = result?.files.single.path;
+      final path = file?.path;
       if (path == null) return;
       final duration = await StickerAudioService.validate(path);
       await StickerAudioService.stop();
