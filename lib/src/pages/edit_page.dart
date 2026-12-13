@@ -432,7 +432,8 @@ else if (videoController != null)
               duration: const Duration(milliseconds: 200),
             );
 
-            final soundControls = Card(
+            final soundControls = defaultTargetPlatform == TargetPlatform.android
+                ? Card(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
@@ -476,7 +477,8 @@ else if (videoController != null)
                   ],
                 ),
               ),
-            );
+            )
+                : const SizedBox.shrink();
 
             var doneButton = FilledButton.icon(
               icon: const Icon(Icons.done),

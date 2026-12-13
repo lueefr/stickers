@@ -62,6 +62,9 @@ class StickerPack {
     for (var sticker in stickers) {
       final soundSource = sticker.soundSource;
       if (soundSource != null) {
+        if (defaultTargetPlatform != TargetPlatform.android) {
+          throw UnsupportedError("Stickers with sound can currently be added to WhatsApp on Android only.");
+        }
         await StickerAudioService.validate(soundSource);
       }
       stickerPack.addSticker(
