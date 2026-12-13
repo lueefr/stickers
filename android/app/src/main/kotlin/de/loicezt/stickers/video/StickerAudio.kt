@@ -77,7 +77,7 @@ internal object StickerAudio {
         ) {
             throw IllegalArgumentException("O arquivo .m4a não possui um cabeçalho MP4 válido.")
         }
-        if (findBytes(bytes, "elst".toByteArray(Charsets.US_ASCII)) >= 0) {
+        if (mp4HasEditList(bytes)) {
             throw IllegalArgumentException("O áudio M4A não pode conter uma lista de edição (elst).")
         }
 
@@ -160,6 +160,7 @@ internal object StickerAudio {
             val buffer = ByteBuffer.allocate(MAX_SAMPLE_BUFFER_BYTES)
             val info = MediaCodec.BufferInfo()
             var samplesWritten = 0
+            var firstSampleTimeUs: Long? = null
             while (true) {
                 val sampleTime = extractor.sampleTime
                 if (sampleTime < 0L || sampleTime > endUs) break
@@ -167,7 +168,10 @@ internal object StickerAudio {
                     buffer.clear()
                     val sampleSize = extractor.readSampleData(buffer, 0)
                     if (sampleSize < 0) break
-                    info.set(0, sampleSize, sampleTime - startUs, extractor.sampleFlags)
+                    val firstTime = firstSampleTimeUs ?: sampleTime.also {
+                        firstSampleTimeUs = it
+                    }
+                    info.set(0, sampleSize, sampleTime - firstTime, extractor.sampleFlags)
                     muxer.writeSampleData(outputTrack, buffer, info)
                     samplesWritten++
                 }
@@ -199,6 +203,59 @@ internal object StickerAudio {
         if (!outputFile.isFile || outputFile.length() <= 0L) return null
         validate(outputFile)
         return outputFile
+    }
+
+
+    private data class Mp4Box(val contentStart: Int, val end: Int)
+
+    private fun mp4HasEditList(bytes: ByteArray): Boolean {
+        val moov = findBox(bytes, 0, bytes.size, "moov") ?: return false
+        var offset = moov.contentStart
+        while (offset < moov.end) {
+            val track = findBox(bytes, offset, moov.end, "trak") ?: break
+            if (findBox(bytes, track.contentStart, track.end, "edts") != null) return true
+            offset = track.end
+        }
+        return false
+    }
+
+    private fun findBox(bytes: ByteArray, start: Int, end: Int, type: String): Mp4Box? {
+        var offset = start
+        while (offset + 8 <= end) {
+            val size32 = readUInt32(bytes, offset)
+            val headerSize: Int
+            val boxSize: Long
+            when (size32) {
+                0L -> {
+                    headerSize = 8
+                    boxSize = (end - offset).toLong()
+                }
+                1L -> {
+                    if (offset + 16 > end) return null
+                    headerSize = 16
+                    val high = readUInt32(bytes, offset + 8)
+                    val low = readUInt32(bytes, offset + 12)
+                    boxSize = (high shl 32) or low
+                }
+                else -> {
+                    headerSize = 8
+                    boxSize = size32
+                }
+            }
+            if (boxSize < headerSize || boxSize > (end - offset).toLong()) return null
+            if (String(bytes, offset + 4, 4, Charsets.US_ASCII) == type) {
+                return Mp4Box(offset + headerSize, offset + boxSize.toInt())
+            }
+            offset += boxSize.toInt()
+        }
+        return null
+    }
+
+    private fun readUInt32(bytes: ByteArray, offset: Int): Long {
+        return ((bytes[offset].toLong() and 0xffL) shl 24) or
+            ((bytes[offset + 1].toLong() and 0xffL) shl 16) or
+            ((bytes[offset + 2].toLong() and 0xffL) shl 8) or
+            (bytes[offset + 3].toLong() and 0xffL)
     }
 
     private fun requireDuration(durationMs: Long) {
