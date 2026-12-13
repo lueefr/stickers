@@ -61,16 +61,19 @@ class StickerPack {
 
     for (var sticker in stickers) {
       final soundSource = sticker.soundSource;
-      if (soundSource != null) {
-        if (defaultTargetPlatform != TargetPlatform.android) {
-          throw UnsupportedError("Stickers with sound can currently be added to WhatsApp on Android only.");
-        }
+      final WhatsappStickerSound? sound;
+      if (soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
         await StickerAudioService.validate(soundSource);
+        sound = WhatsappStickerSound.fromFile(soundSource);
+      } else {
+        // Keep cross-platform backups usable: iOS sends the sticker image and
+        // retains its sidecar locally, but omits sound until native support exists.
+        sound = null;
       }
       stickerPack.addSticker(
         sticker.getWhatsappStickerImage(),
         sticker.emojis,
-        sound: soundSource == null ? null : WhatsappStickerSound.fromFile(soundSource),
+        sound: sound,
       );
     }
 
