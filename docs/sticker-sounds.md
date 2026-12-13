@@ -10,7 +10,7 @@ The Android integration accepts:
 - Ogg Opus (`.opus`)
 - AAC in MP4 (`.m4a`)
 
-A sound file must be no larger than 1 MiB and no longer than 10 seconds.
+A sound file must be no larger than 1,000,000 bytes and no longer than 10 seconds.
 M4A input must contain an AAC audio track and must not include an MP4 edit list.
 The app validates the file before attaching it and again before sending a pack.
 
