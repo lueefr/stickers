@@ -11,7 +11,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal object StickerAudio {
-    private const val MAX_BYTES = 1024 * 1024
+    private const val MAX_BYTES = 1_000_000L
     private const val MAX_DURATION_MS = 10_000L
     private const val OPUS_SAMPLE_RATE = 48_000L
     private const val MAX_SAMPLE_BUFFER_BYTES = 256 * 1024
