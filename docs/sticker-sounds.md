@@ -35,5 +35,12 @@ The sound file is included in ZIP backups and restored with its sticker. The
 pack image data version is incremented whenever a sticker's sound is changed,
 so WhatsApp can refresh its cached asset.
 
-Sound stickers require a WhatsApp version that supports the sticker-sound
-content-provider contract. Older clients may ignore the optional sound field.
+Sound stickers require WhatsApp for Android **2.26.48.10 or later**. Older
+clients may ignore the optional sound field. WhatsApp rejects the entire pack
+when an attached sound cannot be read or fails its format, size, or duration
+checks. Static and animated stickers still cannot be mixed in one pack.
+
+The iOS audio sender is not implemented in this change. When a backup with
+sound sidecars is opened on iOS, the app retains those files in its library and
+in future backups, but omits the audio when adding the pack to WhatsApp. The
+sticker images remain sendable.
