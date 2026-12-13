@@ -122,6 +122,11 @@ Future<void> importPack(File f) async {
       ]) {
         await validateBackupFile(unzipDir, source);
       }
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        for (final soundSource in pack.stickers.map((sticker) => sticker.soundSource).whereType<String>()) {
+          await StickerAudioService.validate(soundSource);
+        }
+      }
     }
     await Directory(packsDir).create(recursive: true);
     for (final pack in packsToAdd) {
