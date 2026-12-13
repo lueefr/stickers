@@ -259,8 +259,10 @@ class MainActivity : FlutterActivity() {
                 "extractVideoSound" -> {
                     val inputPath = call.argument<String>("inputPath")
                     val outputPath = call.argument<String>("outputPath")
-                    val startTimeUs = call.argument<Long>("startTimeUs")
-                    val endTimeUs = call.argument<Long>("endTimeUs")
+                    // StandardMessageCodec decodes 32-bit Dart ints as java.lang.Integer
+                    // and larger values as java.lang.Long, so accept Number here.
+                    val startTimeUs = call.argument<Number>("startTimeUs")?.toLong()
+                    val endTimeUs = call.argument<Number>("endTimeUs")?.toLong()
                     if (inputPath.isNullOrBlank() || outputPath.isNullOrBlank() ||
                         startTimeUs == null || endTimeUs == null
                     ) {
