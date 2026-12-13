@@ -221,6 +221,6 @@ internal object StickerAudio {
     }
 
     private fun littleEndianLong(data: ByteArray, offset: Int): Long {
-        return ByteBuffer.wrap(data, offset, 8).order(ByteOrder.LITTLE_ENDIAN).long
+        return ByteBuffer.wrap(data, offset, 8).order(ByteOrder.LITTLE_ENDIAN).getLong()
     }
 }

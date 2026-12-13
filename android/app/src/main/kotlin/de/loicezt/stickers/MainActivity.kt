@@ -15,6 +15,7 @@ import de.loicezt.stickers.video.CropAndScale
 import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
+import de.loicezt.stickers.video.StickerAudio
 import de.loicezt.stickers.video.WebPConfig
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
