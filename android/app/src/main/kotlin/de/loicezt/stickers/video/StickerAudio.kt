@@ -197,6 +197,13 @@ internal object StickerAudio {
 
             val videoFormat = videoExtractor.getTrackFormat(videoTrack)
             val audioFormat = audioExtractor.getTrackFormat(audioTrack)
+            // A longer imported sound must not extend the preview beyond the
+            // animation: the player loops the two tracks as one clip.
+            val videoDurationUs = if (videoFormat.containsKey(MediaFormat.KEY_DURATION)) {
+                videoFormat.getLong(MediaFormat.KEY_DURATION)
+            } else {
+                Long.MAX_VALUE
+            }
             videoExtractor.selectTrack(videoTrack)
             audioExtractor.selectTrack(audioTrack)
             videoExtractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
@@ -215,8 +222,13 @@ internal object StickerAudio {
             val audioBuffer = ByteBuffer.allocateDirect(sampleBufferSize(audioFormat))
             val bufferInfo = MediaCodec.BufferInfo()
             var nextVideo = readMuxSample(videoExtractor, videoBuffer)
-            var nextAudio = readMuxSample(audioExtractor, audioBuffer)
+            fun readPreviewAudioSample(): MuxSample? {
+                val sample = readMuxSample(audioExtractor, audioBuffer) ?: return null
+                return sample.takeIf { it.presentationTimeUs < videoDurationUs }
+            }
+            var nextAudio = readPreviewAudioSample()
             var samplesWritten = 0
+            var audioSamplesWritten = 0
 
             while (nextVideo != null || nextAudio != null) {
                 val writeVideo = nextAudio == null ||
@@ -228,7 +240,7 @@ internal object StickerAudio {
                     }
                 } else {
                     nextAudio!!.also {
-                        nextAudio = readMuxSample(audioExtractor, audioBuffer)
+                        nextAudio = readPreviewAudioSample()
                     }
                 }
                 val outputTrack = if (writeVideo) outputVideoTrack else outputAudioTrack
@@ -243,9 +255,10 @@ internal object StickerAudio {
                 )
                 muxer.writeSampleData(outputTrack, sampleBuffer, bufferInfo)
                 samplesWritten++
+                if (!writeVideo) audioSamplesWritten++
             }
 
-            if (samplesWritten == 0) {
+            if (samplesWritten == 0 || audioSamplesWritten == 0) {
                 throw IllegalStateException("A prévia não contém quadros de vídeo ou áudio.")
             }
             muxer.stop()
