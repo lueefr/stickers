@@ -283,7 +283,7 @@ class _WhatsAppSoundPackSheetState extends State<WhatsAppSoundPackSheet> {
               if (_sending) ...[
                 Text(
                   l10n.waNativeProgress(
-                    (_sentCount + 1).clamp(1, _totalCount),
+                    (_sentCount + 1).clamp(1, _totalCount).toInt(),
                     _totalCount,
                   ),
                   style: theme.textTheme.labelLarge,
