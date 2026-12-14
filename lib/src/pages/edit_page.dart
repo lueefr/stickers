@@ -566,18 +566,40 @@ else if (videoController != null)
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: const ["opus", "m4a"],
+        allowedExtensions: const [
+          "opus", "m4a", "aac", "mp3", "wav", "ogg", "oga", "flac", "amr", "3gp",
+          "mp4", "m4v", "mov", "mkv", "webm", "avi",
+        ],
       );
-      final path = file?.path;
-      if (path == null) return;
-      final duration = await StickerAudioService.validate(path);
+      final inputPath = file?.path;
+      if (inputPath == null) return;
+
+      final extension = inputPath.split('.').last.toLowerCase();
+      final String soundPath;
+      if (extension == "opus" || extension == "m4a") {
+        await StickerAudioService.validate(inputPath);
+        soundPath = inputPath;
+      } else {
+        await ensureMediaCacheDir();
+        final outputPath =
+            "$mediaCacheDir/imported_sound_${DateTime.now().millisecondsSinceEpoch}.m4a";
+        soundPath = await StickerAudioService.importAudioFile(
+              inputPath: inputPath,
+              outputPath: outputPath,
+            ) ??
+            (throw const FormatException(
+              "No audio track was found in the selected file.",
+            ));
+      }
+
       await StickerAudioService.stop();
       if (!mounted) return;
       setState(() {
-        _soundPath = path;
+        _soundPath = soundPath;
         _soundChanged = true;
         _soundPlaying = false;
       });
+      final duration = await StickerAudioService.validate(soundPath);
       debugPrint("Selected sticker audio: ${duration.inMilliseconds}ms");
     } on Exception catch (error) {
       if (!mounted) return;
