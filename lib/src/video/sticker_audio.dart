@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Validates and previews audio files accepted by WhatsApp sticker sounds.
+/// Validates, converts and previews audio files accepted by WhatsApp sticker sounds.
 class StickerAudioService {
   static const MethodChannel _channel = MethodChannel('de.loicezt.stickers/audio');
 
@@ -14,11 +14,12 @@ class StickerAudioService {
     return Duration(milliseconds: milliseconds);
   }
 
-  /// Extracts the source video's audio into a trimmed AAC/M4A file.
+  /// Extracts an audio track from a video or converts an audio file to AAC/M4A.
   ///
-  /// Returns null for silent videos or audio tracks that Android cannot remux
-  /// without re-encoding.
-  static Future<String?> extractVideoSound({
+  /// The selected interval is preserved and capped at WhatsApp's 10-second
+  /// sticker-sound limit. The native implementation decodes unsupported source
+  /// codecs and re-encodes them as AAC instead of silently dropping the sound.
+  static Future<String?> extractAudioSource({
     required String inputPath,
     required String outputPath,
     required Duration start,
@@ -33,6 +34,34 @@ class StickerAudioService {
     if (output == null) return null;
     await validate(output);
     return output;
+  }
+
+  /// Backward-compatible name used by the original video-to-sticker flow.
+  static Future<String?> extractVideoSound({
+    required String inputPath,
+    required String outputPath,
+    required Duration start,
+    required Duration end,
+  }) {
+    return extractAudioSource(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      start: start,
+      end: end,
+    );
+  }
+
+  /// Imports an audio or video file, keeping at most its first ten seconds.
+  static Future<String?> importAudioFile({
+    required String inputPath,
+    required String outputPath,
+  }) {
+    return extractAudioSource(
+      inputPath: inputPath,
+      outputPath: outputPath,
+      start: Duration.zero,
+      end: const Duration(seconds: 10),
+    );
   }
 
   static Future<void> play(String path) async {
