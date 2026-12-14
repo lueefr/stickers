@@ -82,6 +82,7 @@ class StickerPack {
         sticker.getWhatsappStickerImage(),
         sticker.emojis,
         sound: sound,
+        accessibilityText: sticker.accessibilityText,
       );
     }
 

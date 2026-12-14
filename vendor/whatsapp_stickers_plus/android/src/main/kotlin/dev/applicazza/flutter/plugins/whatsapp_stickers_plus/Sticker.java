@@ -17,16 +17,22 @@ import java.util.List;
 class Sticker implements Parcelable {
     final String imageFileName;
     final List<String> emojis;
+    final String accessibilityText;
     final String soundFileName;
     long size;
 
     Sticker(String imageFileName, List<String> emojis) {
-        this(imageFileName, emojis, null);
+        this(imageFileName, emojis, null, null);
     }
 
     Sticker(String imageFileName, List<String> emojis, String soundFileName) {
+        this(imageFileName, emojis, null, soundFileName);
+    }
+
+    Sticker(String imageFileName, List<String> emojis, String accessibilityText, String soundFileName) {
         this.imageFileName = imageFileName;
         this.emojis = emojis;
+        this.accessibilityText = accessibilityText;
         this.soundFileName = TextUtils.isEmpty(soundFileName) ? null : soundFileName;
     }
 
@@ -37,6 +43,7 @@ class Sticker implements Parcelable {
     private Sticker(Parcel in) {
         imageFileName = in.readString();
         emojis = in.createStringArrayList();
+        accessibilityText = in.readString();
         soundFileName = in.readString();
         size = in.readLong();
     }
@@ -66,6 +73,7 @@ class Sticker implements Parcelable {
     public void writeToParcel(Parcel dest, int flags) {
         dest.writeString(imageFileName);
         dest.writeStringList(emojis);
+        dest.writeString(accessibilityText);
         dest.writeString(soundFileName);
         dest.writeLong(size);
     }

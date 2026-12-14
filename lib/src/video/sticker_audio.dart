@@ -14,22 +14,22 @@ class StickerAudioService {
     return Duration(milliseconds: milliseconds);
   }
 
-  /// Extracts an audio track from a video or converts an audio file to AAC/M4A.
-  ///
-  /// The selected interval is preserved and capped at WhatsApp's 10-second
-  /// sticker-sound limit. The native implementation decodes unsupported source
-  /// codecs and re-encodes them as AAC instead of silently dropping the sound.
+  /// Extracts audio from a video or audio file and encodes it for official
+  /// WhatsApp sticker packs. Ogg/Opus is preferred; validated AAC/M4A is the
+  /// compatibility fallback when the device cannot encode Opus. The selected
+  /// interval is capped at WhatsApp's 10-second sound limit.
   static Future<String?> extractAudioSource({
     required String inputPath,
     required String outputPath,
     required Duration start,
     required Duration end,
   }) async {
-    final output = await _channel.invokeMethod<String?>('extractVideoSound', {
+    final outputBasePath = outputPath.replaceFirst(RegExp(r'\.[^./]+$'), '');
+    final output = await _channel.invokeMethod<String?>('encodeOfficialStickerSound', {
       'inputPath': inputPath,
-      'outputPath': outputPath,
-      'startTimeUs': start.inMicroseconds,
-      'endTimeUs': end.inMicroseconds,
+      'outputBasePath': outputBasePath,
+      'startMs': start.inMilliseconds,
+      'endMs': end.inMilliseconds,
     });
     if (output == null) return null;
     await validate(output);
@@ -51,7 +51,7 @@ class StickerAudioService {
     );
   }
 
-  /// Imports an audio or video file, keeping at most its first ten seconds.
+  /// Imports audio or video and keeps at most the first ten seconds.
   static Future<String?> importAudioFile({
     required String inputPath,
     required String outputPath,

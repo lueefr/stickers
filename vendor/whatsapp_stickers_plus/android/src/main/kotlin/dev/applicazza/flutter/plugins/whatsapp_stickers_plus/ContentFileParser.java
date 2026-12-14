@@ -158,6 +158,7 @@ class ContentFileParser {
             reader.beginObject();
             String imageFile = null;
             String soundFile = null;
+            String accessibilityText = null;
             List<String> emojis = new ArrayList<>(LIMIT_EMOJI_COUNT);
             while (reader.hasNext()) {
                 final String key = reader.nextName();
@@ -165,6 +166,8 @@ class ContentFileParser {
                     imageFile = reader.nextString();
                 } else if ("sound_file".equals(key)) {
                     soundFile = reader.nextString();
+                } else if ("accessibility_text".equals(key)) {
+                    accessibilityText = reader.nextString();
                 } else if ("emojis".equals(key)) {
                     reader.beginArray();
                     while (reader.hasNext()) {
@@ -187,7 +190,7 @@ class ContentFileParser {
             if (soundFile != null && !(soundFile.endsWith(".opus") || soundFile.endsWith(".m4a"))) {
                 throw new IllegalStateException("sticker sound should be an .opus or .m4a file");
             }
-            stickerList.add(new Sticker(imageFile, emojis, soundFile));
+            stickerList.add(new Sticker(imageFile, emojis, accessibilityText, soundFile));
         }
         reader.endArray();
         return stickerList;

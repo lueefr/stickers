@@ -9,9 +9,10 @@ import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import android.os.Build
 import android.util.Log
-import de.loicezt.stickers.video.WebpExifHelper
+import android.util.Base64
 import java.io.File
 import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -21,7 +22,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Local Android audio engine for sound stickers (up to 60 seconds):
+ * Local Android audio engine for official WhatsApp sound stickers (up to 10 seconds):
  * - Probes audio tracks in audio or video files (MP3, WAV, M4A, AAC, OGG, MP4, MOV, MKV, WebM)
  * - Computes streaming waveforms for UI trimming and 64-bar WhatsApp/bundle waveforms
  * - Extracts, trims, resamples to 48 kHz mono, pads/clips to exact duration, and encodes
@@ -31,7 +32,7 @@ object AudioEngine {
     private const val LOG_TAG = "AudioEngine"
 
     const val MIN_AUDIO_MS = 100L
-    const val MAX_AUDIO_MS = 60_000L
+    const val MAX_AUDIO_MS = 10_000L
     const val TARGET_SAMPLE_RATE = 48_000
     const val DEFAULT_OPUS_KBPS = 32
     const val EXPORT_WAVEFORM_BARS = 64
@@ -75,6 +76,11 @@ object AudioEngine {
             "channels" to channels,
             "bitrateKbps" to bitrateKbps
         )
+    }
+
+    private fun sha256Base64(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return Base64.encodeToString(digest, Base64.NO_WRAP)
     }
 
     fun probeAudio(file: File): AudioProbeResult {
@@ -342,7 +348,7 @@ object AudioEngine {
                         durationMs = durationMs,
                         waveform = waveform,
                         sizeBytes = bytes.size.toLong(),
-                        soundSha256 = WebpExifHelper.sha256Base64(bytes),
+                        soundSha256 = sha256Base64(bytes),
                         channels = actualChannels,
                         bitrateKbps = plannedBitrateBps / 1000
                     )
@@ -365,7 +371,7 @@ object AudioEngine {
             durationMs = durationMs,
             waveform = waveform,
             sizeBytes = m4aBytes.size.toLong(),
-            soundSha256 = WebpExifHelper.sha256Base64(m4aBytes),
+            soundSha256 = sha256Base64(m4aBytes),
             channels = actualChannels,
             bitrateKbps = aacBps / 1000
         )

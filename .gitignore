@@ -50,6 +50,3 @@ app.*.map.json
 
 /android/app/build
 
-# Locally generated Go WhatsApp transport libraries (built by android/wa-native/build_android.sh)
-/android/app/src/main/jniLibs/*/libwa_native.so
-/android/app/src/main/jniLibs/*/libwa_native.h

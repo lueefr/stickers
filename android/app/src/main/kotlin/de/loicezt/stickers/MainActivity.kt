@@ -17,7 +17,6 @@ import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
 import de.loicezt.stickers.video.StickerAudio
 import de.loicezt.stickers.audio.AudioEngine
-import de.loicezt.stickers.whatsapp.WaNativeClient
 import de.loicezt.stickers.video.WebPConfig
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -230,130 +229,6 @@ class MainActivity : FlutterActivity() {
                     cropAndScale.cancel()
                     result.success(null)
                 }
-
-                "waNativeStatus" -> {
-                    scope.launch {
-                        try {
-                            val status = withContext(Dispatchers.IO) {
-                                WaNativeClient.getStatus(applicationContext)
-                            }
-                            result.success(status)
-                        } catch (error: Throwable) {
-                            result.error("WA_STATUS_FAILED", error.message, null)
-                        }
-                    }
-                }
-
-                "waNativePairPhone" -> {
-                    val args = call.arguments as? Map<*, *>
-                    val phone = args?.get("phone") as? String ?: ""
-                    scope.launch {
-                        try {
-                            val response = withContext(Dispatchers.IO) {
-                                WaNativeClient.pairPhone(applicationContext, phone)
-                            }
-                            result.success(response)
-                        } catch (error: Throwable) {
-                            result.error("WA_PAIR_FAILED", error.message, null)
-                        }
-                    }
-                }
-
-                "waNativeSendSoundSticker" -> {
-                    val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
-                    val stickerPath = args["stickerPath"] as? String
-                    val audioPath = args?.get("audioPath") as? String
-                    if (stickerPath.isNullOrBlank() || audioPath.isNullOrBlank()) {
-                        result.error("INVALID_ARGUMENTS", "Faltam os caminhos da figurinha ou do áudio.", null)
-                        return@setMethodCallHandler
-                    }
-                    val packName = args["packName"] as? String ?: ""
-                    val publisher = args["publisher"] as? String ?: ""
-                    @Suppress("UNCHECKED_CAST")
-                    val emojis = (args["emojis"] as? List<String>) ?: listOf("🔊")
-                    scope.launch {
-                        try {
-                            val response = withContext(Dispatchers.IO) {
-                                val audioFile = File(audioPath)
-                                val durationMs = AudioEngine.probeAudio(audioFile).durationMs.toInt()
-                                WaNativeClient.sendSoundSticker(
-                                    context = applicationContext,
-                                    stickerFile = File(stickerPath),
-                                    audioFile = audioFile,
-                                    audioDurationMs = durationMs,
-                                    waveform = null,
-                                    packName = packName,
-                                    publisher = publisher,
-                                    emojis = emojis,
-                                    targetPhone = ""
-                                )
-                            }
-                            result.success(response)
-                        } catch (error: Throwable) {
-                            result.error("WA_SEND_SOUND_FAILED", error.message, null)
-                        }
-                    }
-                }
-
-                "waNativeSendPlainSticker" -> {
-                    val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
-                    val stickerPath = args["stickerPath"] as? String
-                    if (stickerPath.isNullOrBlank()) {
-                        result.error("INVALID_ARGUMENTS", "Falta o caminho da figurinha.", null)
-                        return@setMethodCallHandler
-                    }
-                    val packName = args["packName"] as? String ?: ""
-                    val publisher = args["publisher"] as? String ?: ""
-                    @Suppress("UNCHECKED_CAST")
-                    val emojis = (args["emojis"] as? List<String>) ?: listOf("😀")
-                    scope.launch {
-                        try {
-                            val response = withContext(Dispatchers.IO) {
-                                WaNativeClient.sendPlainSticker(
-                                    context = applicationContext,
-                                    stickerFile = File(stickerPath),
-                                    packName = packName,
-                                    publisher = publisher,
-                                    emojis = emojis,
-                                    targetPhone = ""
-                                )
-                            }
-                            result.success(response)
-                        } catch (error: Throwable) {
-                            result.error("WA_SEND_PLAIN_FAILED", error.message, null)
-                        }
-                    }
-                }
-
-                "waNativeLogout" -> {
-                    scope.launch {
-                        try {
-                            val response = withContext(Dispatchers.IO) {
-                                WaNativeClient.logout(applicationContext)
-                            }
-                            result.success(response)
-                        } catch (error: Throwable) {
-                            result.error("WA_LOGOUT_FAILED", error.message, null)
-                        }
-                    }
-                }
-
-                "openWhatsAppApp" -> {
-                    try {
-                        val launchIntent = packageManager.getLaunchIntentForPackage("com.whatsapp")
-                            ?: packageManager.getLaunchIntentForPackage("com.whatsapp.w4b")
-                        if (launchIntent == null) {
-                            result.success(false)
-                        } else {
-                            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(launchIntent)
-                            result.success(true)
-                        }
-                    } catch (_: Throwable) {
-                        result.success(false)
-                    }
-                }
-
                 else -> result.notImplemented()
             }
         }
@@ -363,6 +238,55 @@ class MainActivity : FlutterActivity() {
             AUDIO_CHANNEL_NAME
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "encodeOfficialStickerSound" -> {
+                    val inputPath = call.argument<String>("inputPath")
+                    val outputBasePath = call.argument<String>("outputBasePath")
+                    val startMs = call.argument<Number>("startMs")?.toLong()
+                    val endMs = call.argument<Number>("endMs")?.toLong()
+                    if (inputPath.isNullOrBlank() || outputBasePath.isNullOrBlank() ||
+                        startMs == null || endMs == null || endMs <= startMs
+                    ) {
+                        result.error("INVALID_ARGUMENTS", "Faltam o arquivo de origem ou o intervalo do áudio.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        val outputBase = File(outputBasePath)
+                        outputBase.parentFile?.mkdirs()
+                        try {
+                            // Leave codec padding headroom so the encoded track remains <= 10 seconds.
+                            val safeEndMs = minOf(endMs, startMs + 9_900L)
+                            val encoded = AudioEngine.extractAndEncodeAudio(
+                                inputFile = File(inputPath),
+                                outputBaseNoExt = outputBase,
+                                startMs = startMs,
+                                endMs = safeEndMs,
+                                bitrateKbps = AudioEngine.DEFAULT_OPUS_KBPS,
+                                stereo = false,
+                                fadeMs = 5
+                            )
+                            val generated = File(encoded.outputPath)
+                            val extension = if (encoded.extension == "ogg") "opus" else "m4a"
+                            val output = File("${outputBase.absolutePath}.$extension")
+                            if (generated.absolutePath != output.absolutePath) {
+                                generated.copyTo(output, overwrite = true)
+                                generated.delete()
+                            }
+                            val durationMs = StickerAudio.validate(output)
+                            if (durationMs > 10_000L || output.length() > 1_000_000L) {
+                                output.delete()
+                                throw IllegalArgumentException("O áudio precisa ter até 10 segundos e 1 MB.")
+                            }
+                            withContext(Dispatchers.Main) { result.success(output.absolutePath) }
+                        } catch (error: Exception) {
+                            File("${outputBase.absolutePath}.ogg").delete()
+                            File("${outputBase.absolutePath}.m4a").delete()
+                            withContext(Dispatchers.Main) {
+                                result.error("OFFICIAL_AUDIO_ENCODING_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+
                 "validate" -> {
                     val path = call.argument<String>("path")
                     if (path.isNullOrBlank()) {

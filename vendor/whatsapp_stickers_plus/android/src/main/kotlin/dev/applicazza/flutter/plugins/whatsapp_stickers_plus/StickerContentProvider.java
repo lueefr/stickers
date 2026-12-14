@@ -60,6 +60,7 @@ public class StickerContentProvider extends ContentProvider {
 
     public static final String STICKER_FILE_NAME_IN_QUERY = "sticker_file_name";
     public static final String STICKER_FILE_EMOJI_IN_QUERY = "sticker_emoji";
+    public static final String STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY = "sticker_accessibility_text";
     public static final String STICKER_SOUND_FILE_NAME_IN_QUERY = "sticker_sound_file_name";
 
     /**
@@ -242,6 +243,7 @@ public class StickerContentProvider extends ContentProvider {
                 new String[] {
                         STICKER_FILE_NAME_IN_QUERY,
                         STICKER_FILE_EMOJI_IN_QUERY,
+                        STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY,
                         STICKER_SOUND_FILE_NAME_IN_QUERY
                 });
         for (StickerPack stickerPack : getStickerPackList()) {
@@ -252,6 +254,7 @@ public class StickerContentProvider extends ContentProvider {
                     cursor.addRow(new Object[] {
                             stickerAlias(sticker, i),
                             TextUtils.join(",", sticker.emojis),
+                            sticker.accessibilityText,
                             sticker.hasSound() ? soundAlias(sticker, i) : null
                     });
                 }

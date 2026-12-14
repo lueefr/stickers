@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
 
 internal object StickerAudio {
     private const val MAX_BYTES = 25_000_000L
-    private const val MAX_DURATION_MS = 60_000L
+    private const val MAX_DURATION_MS = 10_000L
     private const val OPUS_SAMPLE_RATE = 48_000L
     private const val MAX_SAMPLE_BUFFER_BYTES = 256 * 1024
     private const val MAX_PCM_BYTES = 12 * 1024 * 1024
@@ -83,7 +83,7 @@ internal object StickerAudio {
         }
         val durationSamples = lastGranule - preSkip
         if (durationSamples > OPUS_SAMPLE_RATE * MAX_DURATION_MS / 1000L) {
-            throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
+            throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
         }
         val durationMs = (durationSamples * 1000L + OPUS_SAMPLE_RATE - 1L) / OPUS_SAMPLE_RATE
         requireDuration(durationMs)

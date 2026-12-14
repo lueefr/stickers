@@ -52,8 +52,7 @@ target_compile_options(webp-static PRIVATE
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
         libwebp_connector.cpp
-        animated_webp_transform.cpp
-        wa_native_jni.cpp)
+        animated_webp_transform.cpp)
 target_link_libraries(${CMAKE_PROJECT_NAME}
         webp-static
         android

@@ -123,41 +123,6 @@ jobs:
           flutter-version: '3.47.4'
           cache: true
 
-      - name: Set up Go for the WhatsApp bridge
-        uses: actions/setup-go@v6
-        with:
-          go-version: '1.26.0'
-          cache-dependency-path: android/wa-native/go.sum
-
-      - name: Install Android NDK for the native WhatsApp bridge
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
-          if [[ ! -x "$sdkmanager" ]]; then
-            sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          fi
-          if [[ -z "$sdkmanager" || ! -x "$sdkmanager" ]]; then
-            echo "::error::Android sdkmanager was not found"
-            exit 1
-          fi
-          set +o pipefail
-          if yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null; then
-            license_status=0
-          else
-            license_status=$?
-          fi
-          set -o pipefail
-          if [[ "$license_status" -ne 0 ]]; then
-            echo "::error::Android SDK license acceptance failed with status $license_status"
-            exit "$license_status"
-          fi
-          "$sdkmanager" --install "ndk;29.0.14206865"
-
-      - name: Build and test WhatsApp native transport
-        run: android/wa-native/build_android.sh
-
       - name: Test build tooling
         run: python3 -m unittest discover -s tool -p 'test_*.py' -v
 

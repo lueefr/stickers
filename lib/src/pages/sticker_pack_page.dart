@@ -17,7 +17,6 @@ import 'package:stickers/src/dialogs/edit_pack_dialog.dart';
 import 'package:stickers/src/dialogs/edit_sticker_dialog.dart';
 import 'package:stickers/src/dialogs/error_dialog.dart';
 import 'package:stickers/src/dialogs/select_sticker_dialog.dart';
-import 'package:stickers/src/dialogs/whatsapp_sound_pack_sheet.dart';
 import 'package:stickers/src/globals.dart';
 import 'package:stickers/src/pages/crop_page.dart';
 import 'package:stickers/src/pages/default_page.dart';
@@ -222,14 +221,6 @@ class StickerPackPageState extends State<StickerPackPage> {
                       ),
                     ],
                   ),
-                  if (Platform.isAndroid && widget.pack.stickers.any((sticker) => sticker.soundSource != null)) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => WhatsAppSoundPackSheet.show(context, widget.pack),
-                      icon: const Icon(Icons.graphic_eq),
-                      label: Text(AppLocalizations.of(context)!.waNativeSendAction),
-                    ),
-                  ],
                 ],
               ),
             ),

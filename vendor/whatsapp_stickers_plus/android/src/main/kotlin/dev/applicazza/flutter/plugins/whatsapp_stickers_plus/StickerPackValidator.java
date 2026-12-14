@@ -183,7 +183,8 @@ class StickerPackValidator {
     private static void validateStickerSound(
             @NonNull Context context, @NonNull String identifier, @NonNull String soundFileName)
             throws InvalidPackException {
-        if (!(soundFileName.endsWith(".opus") || soundFileName.endsWith(".m4a")) ||
+        if (soundFileName.length() > 128 ||
+                !(soundFileName.endsWith(".opus") || soundFileName.endsWith(".m4a")) ||
                 soundFileName.contains("/") || soundFileName.contains("..")) {
             throw new InvalidPackException(
                     InvalidPackException.OTHER,

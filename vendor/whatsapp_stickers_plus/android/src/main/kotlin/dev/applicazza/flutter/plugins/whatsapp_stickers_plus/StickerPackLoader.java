@@ -40,6 +40,7 @@ import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerConte
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.PUBLISHER_EMAIL;
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.PUBLISHER_WEBSITE;
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.STICKER_FILE_EMOJI_IN_QUERY;
+import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY;
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.STICKER_FILE_NAME_IN_QUERY;
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.STICKER_SOUND_FILE_NAME_IN_QUERY;
 import static dev.applicazza.flutter.plugins.whatsapp_stickers_plus.StickerContentProvider.STICKER_PACK_ICON_IN_QUERY;
@@ -141,6 +142,7 @@ class StickerPackLoader {
         final String[] projection = {
                 STICKER_FILE_NAME_IN_QUERY,
                 STICKER_FILE_EMOJI_IN_QUERY,
+                STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY,
                 STICKER_SOUND_FILE_NAME_IN_QUERY
         };
         final Cursor cursor = contentResolver.query(uri, projection, null, null, null);
@@ -155,9 +157,11 @@ class StickerPackLoader {
                 if (!TextUtils.isEmpty(emojisConcatenated)) {
                     emojis = Arrays.asList(emojisConcatenated.split(","));
                 }
+                final int accessibilityIndex = cursor.getColumnIndex(STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY);
+                final String accessibilityText = accessibilityIndex < 0 ? null : cursor.getString(accessibilityIndex);
                 final int soundIndex = cursor.getColumnIndex(STICKER_SOUND_FILE_NAME_IN_QUERY);
                 final String soundName = soundIndex < 0 ? null : cursor.getString(soundIndex);
-                stickers.add(new Sticker(name, emojis, soundName));
+                stickers.add(new Sticker(name, emojis, accessibilityText, soundName));
             } while (cursor.moveToNext());
         }
         if (cursor != null) {
