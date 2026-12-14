@@ -49,6 +49,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
   Duration _seekTarget = Duration.zero;
   bool _canSeek = true;
   bool _editing = false;
+  bool _previewShouldPlay = false;
+  bool _loopSeekPending = false;
+  Future<void>? _seekOperation;
   final CropAndScaleService service = CropAndScaleService();
 
   @override
@@ -94,19 +97,40 @@ class _VideoCropPageState extends State<VideoCropPage> {
   }
 
   void _videoListener() {
-    if (_editing) return;
-    // No setState here on purpose: the player fires this listener on every
-    // video frame. The play button and progress indicator listen directly to
-    // the controller and rebuild only their small subtrees.
-    if (_controller.value.position > _controller.value.duration * _range.end) {
-      _requestSeek(_controller.value.duration * _range.start);
+    if (_editing || !_ready || !_previewShouldPlay || _loopSeekPending) return;
+    // The same player carries both tracks, so seeking the selected video
+    // window also restarts its audio at the same timestamp.
+    if (_controller.value.position >= _controller.value.duration * _range.end) {
+      _loopSeekPending = true;
+      unawaited(_loopSelectedWindow());
     }
+  }
+
+  Future<void> _loopSelectedWindow() async {
+    try {
+      await _controller.pause();
+      await _requestSeek(_controller.value.duration * _range.start);
+      if (mounted && _previewShouldPlay && !_editing) {
+        await _controller.play();
+      }
+    } on Exception catch (error) {
+      debugPrint("Could not loop selected video preview: $error");
+      _previewShouldPlay = false;
+    } finally {
+      _loopSeekPending = false;
+    }
+  }
+
+  void _pausePreview() {
+    _previewShouldPlay = false;
+    unawaited(_controller.pause());
   }
 
   @override
   void dispose() {
     // Dispose the controllers before super.dispose() so pending video
     // callbacks can no longer hit setState() on a disposed State.
+    _previewShouldPlay = false;
     _controller.removeListener(_videoListener);
     _controller.dispose();
     _buttonOpacity.dispose();
@@ -177,7 +201,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           builder: (context, value, _) {
                             final button = value.isPlaying
                                 ? IconButton(
-                                    onPressed: _controller.pause,
+                                    onPressed: _pausePreview,
                                     icon: const Icon(
                                       Icons.pause,
                                       color: Colors.white,
@@ -294,6 +318,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           _formatTime(_controller.value.duration * range.end),
                         ),
                         onChangeStart: (_) {
+                          _previewShouldPlay = false;
                           _controller.pause();
                           _editing = true;
                           _editingNotifier.value = true;
@@ -398,7 +423,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
     } else {
       return;
     }
-    _requestSeek(seekTarget);
+    unawaited(_requestSeek(seekTarget));
     _range = range;
     _rangeNotifier.value = range;
   }
@@ -406,10 +431,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
   void _finishRangeEdit() {
     // Rewind to the selected beginning instead of seeking before the selection
     // when its ending is shorter than a second.
-    _requestSeek(_controller.value.duration * _range.start);
+    final seek = _requestSeek(_controller.value.duration * _range.start);
     _editing = false;
     _editingNotifier.value = false;
-    _play();
+    unawaited(seek.then((_) {
+      if (mounted) _play();
+    }));
   }
 
   String _formatTime(Duration value) {
@@ -419,21 +446,34 @@ class _VideoCropPageState extends State<VideoCropPage> {
     return '$minutes:$seconds';
   }
 
-  void _requestSeek(Duration time) async {
+  Future<void> _requestSeek(Duration time) {
     _seekTarget = time;
-    if (_canSeek) {
-      _canSeek = false;
-      await _controller.seekTo(time);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      _canSeek = true;
-      if (_seekTarget != time) {
-        _requestSeek(_seekTarget);
+    final active = _seekOperation;
+    if (active != null) return active;
+
+    final operation = _seekLatestTarget();
+    _seekOperation = operation;
+    return operation.whenComplete(() {
+      if (identical(_seekOperation, operation)) _seekOperation = null;
+    });
+  }
+
+  Future<void> _seekLatestTarget() async {
+    try {
+      while (true) {
+        final target = _seekTarget;
+        await _controller.seekTo(target);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (_seekTarget == target) return;
       }
+    } on Exception catch (error) {
+      debugPrint("Could not seek video preview: $error");
     }
   }
 
   void _play() {
-    _controller.play();
+    _previewShouldPlay = true;
+    unawaited(_controller.play());
     _buttonOpacity.value = 1;
     Future<void>.delayed(const Duration(seconds: 1)).then((_) {
       if (!mounted) return;
