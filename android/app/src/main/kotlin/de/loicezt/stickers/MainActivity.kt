@@ -260,8 +260,8 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "waNativeSendSoundSticker" -> {
-                    val args = call.arguments as? Map<*, *>
-                    val stickerPath = args?.get("stickerPath") as? String
+                    val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                    val stickerPath = args["stickerPath"] as? String
                     val audioPath = args?.get("audioPath") as? String
                     if (stickerPath.isNullOrBlank() || audioPath.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENTS", "Faltam os caminhos da figurinha ou do áudio.", null)
@@ -296,8 +296,8 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "waNativeSendPlainSticker" -> {
-                    val args = call.arguments as? Map<*, *>
-                    val stickerPath = args?.get("stickerPath") as? String
+                    val args = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+                    val stickerPath = args["stickerPath"] as? String
                     if (stickerPath.isNullOrBlank()) {
                         result.error("INVALID_ARGUMENTS", "Falta o caminho da figurinha.", null)
                         return@setMethodCallHandler
