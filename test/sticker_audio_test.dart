@@ -29,7 +29,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      if (call.method == 'extractVideoSound') return '/tmp/imported.m4a';
+      if (call.method == 'encodeOfficialStickerSound') return '/tmp/imported.opus';
       if (call.method == 'validate') return 9900;
       return null;
     });
@@ -39,13 +39,13 @@ void main() {
       outputPath: '/tmp/imported.m4a',
     );
 
-    expect(output, '/tmp/imported.m4a');
-    expect(calls.map((call) => call.method), ['extractVideoSound', 'validate']);
+    expect(output, '/tmp/imported.opus');
+    expect(calls.map((call) => call.method), ['encodeOfficialStickerSound', 'validate']);
     final arguments = calls.first.arguments as Map;
     expect(arguments['inputPath'], '/tmp/source.mp3');
-    expect(arguments['outputPath'], '/tmp/imported.m4a');
-    expect(arguments['startTimeUs'], 0);
-    expect(arguments['endTimeUs'], 10000000);
+    expect(arguments['outputBasePath'], '/tmp/imported');
+    expect(arguments['startMs'], 0);
+    expect(arguments['endMs'], 10000);
   });
 
   test('muxes preview video and sound through one native media timeline', () async {
@@ -78,7 +78,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
-      if (call.method == 'extractVideoSound') return '/tmp/trimmed.m4a';
+      if (call.method == 'encodeOfficialStickerSound') return '/tmp/trimmed.opus';
       if (call.method == 'validate') return 3800;
       return null;
     });
@@ -90,10 +90,11 @@ void main() {
       end: const Duration(seconds: 7),
     );
 
-    expect(output, '/tmp/trimmed.m4a');
-    expect(calls.map((call) => call.method), ['extractVideoSound', 'validate']);
+    expect(output, '/tmp/trimmed.opus');
+    expect(calls.map((call) => call.method), ['encodeOfficialStickerSound', 'validate']);
     final arguments = calls.first.arguments as Map;
-    expect(arguments['startTimeUs'], 3000000);
-    expect(arguments['endTimeUs'], 7000000);
+    expect(arguments['outputBasePath'], '/tmp/trimmed');
+    expect(arguments['startMs'], 3000);
+    expect(arguments['endMs'], 7000);
   });
 }
