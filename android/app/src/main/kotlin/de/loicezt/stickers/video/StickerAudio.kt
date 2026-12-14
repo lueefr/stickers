@@ -178,8 +178,13 @@ internal object StickerAudio {
                 outputFile.parentFile,
                 "${outputFile.nameWithoutExtension}_preview_audio.m4a"
             )
-            extractVideoSound(soundFile, converted, 0L, durationMs * 1000L)
-                ?: throw IllegalArgumentException("Não foi possível converter o Opus para a prévia AAC.")
+            extractVideoSound(
+                soundFile,
+                converted,
+                0L,
+                durationMs * 1000L,
+                validateOutput = false
+            ) ?: throw IllegalArgumentException("Não foi possível converter o Opus para a prévia AAC.")
             converted
         } else {
             require(soundFile.extension.equals("m4a", ignoreCase = true)) {
@@ -298,7 +303,8 @@ internal object StickerAudio {
         inputFile: File,
         outputFile: File,
         startTimeUs: Long,
-        endTimeUs: Long
+        endTimeUs: Long,
+        validateOutput: Boolean = true
     ): File? {
         if (!inputFile.isFile) throw IllegalArgumentException("O arquivo de origem não está disponível.")
         val startUs = max(0L, startTimeUs)
@@ -343,7 +349,7 @@ internal object StickerAudio {
             } ?: return null
 
             if (!output.isFile || output.length() <= 0L) return null
-            validate(output)
+            if (validateOutput) validate(output)
             return output
         } catch (error: Exception) {
             outputFile.delete()
