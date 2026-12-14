@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/constants.dart';
@@ -41,6 +42,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
 
   bool _ready = false;
   bool _exporting = false;
+  bool _includeVideoSound = defaultTargetPlatform == TargetPlatform.android;
   int _rotationDegrees = 0;
   AnimatedFit _fitMode = AnimatedFit.fill;
   RangeValues _range = RangeValues(0, 1);
@@ -241,6 +243,40 @@ class _VideoCropPageState extends State<VideoCropPage> {
                     onChanged: (value) => setState(() => _fitMode = value),
                   ),
                 ),
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          "Animated sticker audio",
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: false,
+                              icon: Icon(Icons.volume_off),
+                              label: Text("Without sound"),
+                            ),
+                            ButtonSegment<bool>(
+                              value: true,
+                              icon: Icon(Icons.volume_up),
+                              label: Text("With sound"),
+                            ),
+                          ],
+                          selected: {_includeVideoSound},
+                          onSelectionChanged: _exporting
+                              ? null
+                              : (selection) => setState(
+                                    () => _includeVideoSound = selection.first,
+                                  ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Stack(
                   children: [
                     // Range changes are isolated from the video preview. The
@@ -448,16 +484,38 @@ class _VideoCropPageState extends State<VideoCropPage> {
         await subscription.cancel();
       }
       String? soundPath;
-      try {
-        soundPath = await StickerAudioService.extractVideoSound(
-          inputPath: widget.imagePath,
-          outputPath: "$mediaCacheDir/sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
-          start: start,
-          end: end,
-        );
-      } on Exception catch (error) {
-        // Unsupported source audio must not prevent the video sticker itself.
-        debugPrint("Could not extract sticker sound: $error");
+      if (_includeVideoSound) {
+        try {
+          soundPath = await StickerAudioService.extractVideoSound(
+            inputPath: widget.imagePath,
+            outputPath: "$mediaCacheDir/sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
+            start: start,
+            end: end,
+          );
+          if (soundPath == null && mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "No audio track found",
+                message:
+                    "The selected video has no usable audio track. The animated sticker will still be created without sound. You can attach an audio file or another video in the editor.",
+              ),
+            );
+          }
+        } on Exception catch (error) {
+          // Audio conversion must never prevent the visual sticker from being created.
+          debugPrint("Could not extract sticker sound: $error");
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Could not extract video sound",
+                message:
+                    "The animated sticker will still be created without sound. You can attach an audio file or another video in the editor.\n\n$error",
+              ),
+            );
+          }
+        }
       }
       if (!mounted) return;
       Navigator.of(context).pushNamed(
