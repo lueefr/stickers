@@ -908,14 +908,20 @@ object AudioEngine {
                     val inIdx = decoder.dequeueInputBuffer(10_000L)
                     if (inIdx >= 0) {
                         val inBuf = decoder.getInputBuffer(inIdx)!!
-                        val sz = extractor.readSampleData(inBuf, 0)
+                        inBuf.clear()
                         val tUs = extractor.sampleTime
-                        if (sz < 0 || tUs > endUs + 200_000L) {
-                            decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        if (tUs < 0L || tUs > endUs + 200_000L) {
+                            decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            decoder.queueInputBuffer(inIdx, 0, sz, tUs, 0)
-                            extractor.advance()
+                            val sz = extractor.readSampleData(inBuf, 0)
+                            if (sz < 0) {
+                                decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                decoder.queueInputBuffer(inIdx, 0, sz, tUs, extractor.sampleFlags)
+                                extractor.advance()
+                            }
                         }
                     }
                 }
@@ -1045,14 +1051,20 @@ object AudioEngine {
                     val inIdx = decoder.dequeueInputBuffer(10_000L)
                     if (inIdx >= 0) {
                         val inBuf = decoder.getInputBuffer(inIdx)!!
-                        val sampleSize = extractor.readSampleData(inBuf, 0)
+                        inBuf.clear()
                         val sampleTime = extractor.sampleTime
-                        if (sampleSize < 0 || sampleTime > endUs + 200_000L) {
-                            decoder.queueInputBuffer(inIdx, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        if (sampleTime < 0L || sampleTime > endUs + 200_000L) {
+                            decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
                         } else {
-                            decoder.queueInputBuffer(inIdx, 0, sampleSize, sampleTime, 0)
-                            extractor.advance()
+                            val sampleSize = extractor.readSampleData(inBuf, 0)
+                            if (sampleSize < 0) {
+                                decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                decoder.queueInputBuffer(inIdx, 0, sampleSize, sampleTime, extractor.sampleFlags)
+                                extractor.advance()
+                            }
                         }
                     }
                 }
