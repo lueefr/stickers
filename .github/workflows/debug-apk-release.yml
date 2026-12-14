@@ -142,7 +142,17 @@ jobs:
             echo "::error::Android sdkmanager was not found"
             exit 1
           fi
-          yes | "$sdkmanager" --licenses >/dev/null
+          set +o pipefail
+          if yes 2>/dev/null | "$sdkmanager" --licenses >/dev/null; then
+            license_status=0
+          else
+            license_status=$?
+          fi
+          set -o pipefail
+          if [[ "$license_status" -ne 0 ]]; then
+            echo "::error::Android SDK license acceptance failed with status $license_status"
+            exit "$license_status"
+          fi
           "$sdkmanager" --install "ndk;29.0.14206865"
 
       - name: Build and test WhatsApp native transport
