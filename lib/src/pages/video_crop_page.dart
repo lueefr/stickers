@@ -451,10 +451,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
     if (active != null) return active;
 
     final operation = _seekLatestTarget();
-    _seekOperation = operation;
-    return operation.whenComplete(() {
-      if (identical(_seekOperation, operation)) _seekOperation = null;
+    late final Future<void> tracked;
+    tracked = operation.whenComplete(() {
+      if (identical(_seekOperation, tracked)) _seekOperation = null;
     });
+    _seekOperation = tracked;
+    return tracked;
   }
 
   Future<void> _seekLatestTarget() async {
