@@ -31,7 +31,7 @@ String? authorValidator(String? value, BuildContext context) {
 bool shouldOfferWhatsappSoundlessRetry(PlatformException error, StickerPack pack) {
   final hasSounds = pack.stickers.any((sticker) => sticker.soundSource != null);
   final message = (error.message ?? "").toLowerCase();
-  return hasSounds && message.contains("handlestickpackpreviewresult/failed");
+  return hasSounds && message.contains("handlestickerpackpreviewresult/failed");
 }
 
 Future<void> _showWhatsappError(Object error) async {
