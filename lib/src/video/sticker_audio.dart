@@ -64,6 +64,24 @@ class StickerAudioService {
     );
   }
 
+  /// Creates a preview-only MP4 with the video and its sticker sound on one
+  /// media timeline so a single VideoPlayer can keep both tracks synchronized.
+  static Future<String> mergeVideoAndSound({
+    required String videoPath,
+    required String soundPath,
+    required String outputPath,
+  }) async {
+    final output = await _channel.invokeMethod<String>('mergeVideoAndSound', {
+      'videoPath': videoPath,
+      'soundPath': soundPath,
+      'outputPath': outputPath,
+    });
+    if (output == null || output.isEmpty) {
+      throw const FormatException('Não foi possível preparar a prévia com áudio.');
+    }
+    return output;
+  }
+
   static Future<void> play(String path) async {
     await _channel.invokeMethod<void>('play', {'path': path});
   }
