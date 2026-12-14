@@ -222,14 +222,23 @@ object OggOpusWriter {
      * file can be retained without encoding it again.
      */
     fun isCleanStickersAppOgg(bytes: ByteArray): Boolean {
-        if (bytes.size < 96 || !containsAscii(bytes, "OggS")) return false
-        return containsAscii(bytes, "OpusHead") && containsAscii(bytes, "StickersApp")
+        if (bytes.size < 96 ||
+            bytes[0] != 'O'.code.toByte() ||
+            bytes[1] != 'g'.code.toByte() ||
+            bytes[2] != 'g'.code.toByte() ||
+            bytes[3] != 'S'.code.toByte()
+        ) {
+            return false
+        }
+        val headerBytes = minOf(bytes.size, 256)
+        return containsAscii(bytes, "OpusHead", headerBytes) &&
+            containsAscii(bytes, "StickersApp", headerBytes)
     }
 
-    private fun containsAscii(bytes: ByteArray, text: String): Boolean {
+    private fun containsAscii(bytes: ByteArray, text: String, limit: Int): Boolean {
         val needle = text.toByteArray(Charsets.US_ASCII)
-        if (needle.size > bytes.size) return false
-        for (start in 0..(bytes.size - needle.size)) {
+        if (needle.size > limit) return false
+        for (start in 0..(limit - needle.size)) {
             var matches = true
             for (index in needle.indices) {
                 if (bytes[start + index] != needle[index]) {
