@@ -211,8 +211,8 @@ internal object StickerAudio {
             muxer.start()
             muxerStarted = true
 
-            val videoBuffer = ByteBuffer.allocate(sampleBufferSize(videoFormat))
-            val audioBuffer = ByteBuffer.allocate(sampleBufferSize(audioFormat))
+            val videoBuffer = ByteBuffer.allocateDirect(sampleBufferSize(videoFormat))
+            val audioBuffer = ByteBuffer.allocateDirect(sampleBufferSize(audioFormat))
             val bufferInfo = MediaCodec.BufferInfo()
             var nextVideo = readMuxSample(videoExtractor, videoBuffer)
             var nextAudio = readMuxSample(audioExtractor, audioBuffer)
@@ -232,7 +232,9 @@ internal object StickerAudio {
                     }
                 }
                 val outputTrack = if (writeVideo) outputVideoTrack else outputAudioTrack
-                val sampleBuffer = ByteBuffer.wrap(sample.data)
+                val sampleBuffer = ByteBuffer.allocateDirect(sample.data.size)
+                sampleBuffer.put(sample.data)
+                sampleBuffer.flip()
                 bufferInfo.set(
                     0,
                     sample.data.size,
