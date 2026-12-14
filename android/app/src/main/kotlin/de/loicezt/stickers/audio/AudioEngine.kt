@@ -225,7 +225,7 @@ object AudioEngine {
         )
 
         if (totalDecoded == 0) {
-            return ShortArray(expectedSamples)
+            throw IllegalStateException("No audio samples were decoded from ${file.name}")
         }
 
         // Flatten decoded samples at srcSampleRate
@@ -446,8 +446,10 @@ object AudioEngine {
             }
         )
 
+        if (totalDecodedFrames == 0) {
+            throw IllegalStateException("No audio samples were decoded from ${file.name}")
+        }
         val out = ShortArray(expectedFrames * 2)
-        if (totalDecodedFrames == 0) return out
 
         val raw = ShortArray(totalDecodedFrames * 2)
         var off = 0
