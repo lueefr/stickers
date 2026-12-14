@@ -172,10 +172,13 @@ internal object StickerAudio {
             val endUs = min(requestedEndUs, trackDurationUs)
             if (endUs <= startUs) return null
 
-            val output = if (mime == MediaFormat.MIMETYPE_AUDIO_AAC) {
-                remuxAacTrack(extractor, audioTrack, format, outputFile, startUs, endUs)
-            } else {
-                transcodeAudioTrack(inputFile, audioTrack, format, outputFile, startUs, endUs)
+            val output = when (mime) {
+                MediaFormat.MIMETYPE_AUDIO_AAC ->
+                    remuxAacTrack(extractor, audioTrack, format, outputFile, startUs, endUs)
+                "audio/raw" ->
+                    transcodeRawPcmTrack(inputFile, audioTrack, format, outputFile, startUs, endUs)
+                else ->
+                    transcodeAudioTrack(inputFile, audioTrack, format, outputFile, startUs, endUs)
             } ?: return null
 
             if (!output.isFile || output.length() <= 0L) return null
@@ -241,6 +244,88 @@ internal object StickerAudio {
             if (muxerStarted) runCatching { muxer?.stop() }
             muxer?.release()
         }
+    }
+
+    private fun transcodeRawPcmTrack(
+        inputFile: File,
+        audioTrack: Int,
+        inputFormat: MediaFormat,
+        outputFile: File,
+        startUs: Long,
+        endUs: Long
+    ): File? {
+        val sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        val channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        val encoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
+            inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
+        } else {
+            AudioFormat.ENCODING_PCM_16BIT
+        }
+        val bytesPerSample = when (encoding) {
+            AudioFormat.ENCODING_PCM_8BIT -> 1
+            AudioFormat.ENCODING_PCM_16BIT -> 2
+            AudioFormat.ENCODING_PCM_24BIT_PACKED -> 3
+            AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT -> 4
+            else -> throw IllegalArgumentException("O formato PCM de áudio não é suportado: $encoding")
+        }
+        val frameBytes = bytesPerSample * channels
+        val extractor = MediaExtractor()
+        val pcm = ByteArrayOutputStream()
+        try {
+            extractor.setDataSource(inputFile.absolutePath)
+            extractor.selectTrack(audioTrack)
+            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val bufferSize = if (inputFormat.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+                max(MAX_SAMPLE_BUFFER_BYTES, inputFormat.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE))
+            } else {
+                MAX_SAMPLE_BUFFER_BYTES
+            }
+            val buffer = ByteBuffer.allocate(bufferSize)
+            val info = MediaCodec.BufferInfo()
+            while (true) {
+                val sampleTime = extractor.sampleTime
+                if (sampleTime < 0L || sampleTime >= endUs) break
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                if (size < 0) break
+                val frameCount = size / frameBytes
+                val chunkDurationUs = frameCount.toLong() * 1_000_000L / sampleRate
+                val firstFrame = if (sampleTime < startUs) {
+                    (((startUs - sampleTime) * sampleRate + 999_999L) / 1_000_000L)
+                        .toInt().coerceIn(0, frameCount)
+                } else {
+                    0
+                }
+                val lastFrame = if (sampleTime + chunkDurationUs > endUs) {
+                    (((endUs - sampleTime) * sampleRate) / 1_000_000L)
+                        .toInt().coerceIn(firstFrame, frameCount)
+                } else {
+                    frameCount
+                }
+                if (lastFrame > firstFrame) {
+                    info.set(
+                        firstFrame * frameBytes,
+                        (lastFrame - firstFrame) * frameBytes,
+                        max(0L, sampleTime + firstFrame.toLong() * 1_000_000L / sampleRate),
+                        0
+                    )
+                    pcm.write(convertPcmToStereoOrMono(buffer, info, channels, encoding))
+                    if (pcm.size() > MAX_PCM_BYTES) {
+                        throw IllegalArgumentException("O áudio extraído excede o limite permitido.")
+                    }
+                }
+                extractor.advance()
+            }
+        } finally {
+            extractor.release()
+        }
+
+        val decodedPcm = pcm.toByteArray()
+        if (decodedPcm.isEmpty() || sampleRate <= 0 || channels <= 0) return null
+        val outputChannels = if (channels == 1) 1 else 2
+        val targetRate = chooseAacSampleRate(sampleRate)
+        val normalized = resamplePcm16(decodedPcm, outputChannels, sampleRate, targetRate)
+        return encodePcmToM4a(normalized, outputChannels, targetRate, outputFile)
     }
 
     private fun transcodeAudioTrack(
