@@ -698,8 +698,6 @@ else if (videoController != null)
     if (previous == null) return;
 
     final wasPlaying = previous.value.isPlaying;
-    final position = previous.value.position;
-    await previous.pause();
 
     final String sourcePath;
     if (soundPath == null) {
@@ -725,6 +723,10 @@ else if (videoController != null)
       );
     }
 
+    // Keep the current preview playing while the replacement MP4 is prepared.
+    // Only pause it once the synchronized source is ready to be switched in.
+    final position = previous.value.position;
+    await previous.pause();
     final next = VideoPlayerController.file(
       File(sourcePath),
       viewType: VideoViewType.textureView,
