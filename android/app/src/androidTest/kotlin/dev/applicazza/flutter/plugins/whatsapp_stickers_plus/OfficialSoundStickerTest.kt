@@ -58,6 +58,7 @@ class OfficialSoundStickerTest {
             )
         } finally {
             input.delete()
+            File("${outputBase.absolutePath}.opus").delete()
             File("${outputBase.absolutePath}.ogg").delete()
             File("${outputBase.absolutePath}.m4a").delete()
         }
@@ -88,7 +89,18 @@ class OfficialSoundStickerTest {
                 stereo = false,
                 fadeMs = 5
             )
-            soundFile = File(encoded.outputPath)
+            val encodedFile = File(encoded.outputPath)
+            val officialExtension = if (encoded.extension == "ogg") "opus" else "m4a"
+            soundFile = File("${outputBase.absolutePath}.$officialExtension")
+            if (encodedFile.absolutePath != soundFile.absolutePath) {
+                encodedFile.copyTo(soundFile!!, overwrite = true)
+                encodedFile.delete()
+            }
+            assertTrue(
+                "O arquivo não usa a extensão oficial .opus/.m4a.",
+                soundFile!!.extension == "opus" || soundFile!!.extension == "m4a"
+            )
+            StickerAudio.validate(soundFile!!)
 
             val pack = StickerPack(
                 packId,
@@ -164,11 +176,11 @@ class OfficialSoundStickerTest {
                 )
             }
 
-            val expectedSoundName = "0_sound.${encoded.extension}"
+            val expectedSoundName = "0_sound.$officialExtension"
             assertEquals(expectedSoundName, soundName)
 
             val soundUri = StickerPackLoader.getStickerAssetUri(context, packId, soundName!!)
-            val expectedMime = if (encoded.extension == "ogg") "audio/ogg" else "audio/mp4"
+            val expectedMime = if (officialExtension == "opus") "audio/ogg" else "audio/mp4"
             assertEquals(expectedMime, context.contentResolver.getType(soundUri))
             val servedSound = context.contentResolver.openInputStream(soundUri).use { it!!.readBytes() }
             assertArrayEquals(soundFile!!.readBytes(), servedSound)
