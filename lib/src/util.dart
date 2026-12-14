@@ -34,18 +34,22 @@ bool shouldOfferWhatsappSoundlessRetry(PlatformException error, StickerPack pack
   return hasSounds && message.contains("handlestickpackpreviewresult/failed");
 }
 
-Future<void> _showWhatsappError(Object error, BuildContext context) async {
+Future<void> _showWhatsappError(Object error) async {
   final dialogContext = navigatorKey.currentContext;
   if (dialogContext == null) return;
 
   final l10n = AppLocalizations.of(dialogContext)!;
-  final message = switch (error) {
-    WhatsappStickersException value => value.cause ?? value.runtimeType.toString(),
-    PlatformException value when value.message == "WhatsApp is not installed on target device!" =>
-      l10n.whatsappNotInstalled,
-    PlatformException value => value.message ?? "",
-    _ => error.toString(),
-  };
+  final String message;
+  if (error is WhatsappStickersException) {
+    message = error.cause ?? error.runtimeType.toString();
+  } else if (error is PlatformException &&
+      error.message == "WhatsApp is not installed on target device!") {
+    message = l10n.whatsappNotInstalled;
+  } else if (error is PlatformException) {
+    message = error.message ?? "";
+  } else {
+    message = error.toString();
+  }
 
   await showDialog<void>(
     context: dialogContext,
@@ -61,7 +65,7 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {
   } on WhatsappStickersException catch (e) {
-    await _showWhatsappError(e, context);
+    await _showWhatsappError(e);
   } on PlatformException catch (e) {
     if (shouldOfferWhatsappSoundlessRetry(e, pack)) {
       final dialogContext = navigatorKey.currentContext;
@@ -93,18 +97,18 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
         await pack.sendToWhatsapp(includeSounds: false);
       } on WhatsappStickersAlreadyAddedException catch (_) {
       } on WhatsappStickersException catch (retryError) {
-        await _showWhatsappError(retryError, context);
+        await _showWhatsappError(retryError);
       } on PlatformException catch (retryError) {
-        await _showWhatsappError(retryError, context);
+        await _showWhatsappError(retryError);
       } on Exception catch (retryError) {
-        await _showWhatsappError(retryError, context);
+        await _showWhatsappError(retryError);
       }
       return;
     }
 
-    await _showWhatsappError(e, context);
+    await _showWhatsappError(e);
   } on Exception catch (e) {
-    await _showWhatsappError(e, context);
+    await _showWhatsappError(e);
   }
 }
 
