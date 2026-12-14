@@ -1,14 +1,12 @@
 package dev.applicazza.flutter.plugins.whatsapp_stickers_plus
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import android.content.ContentResolver
-import android.net.Uri
-import de.loicezt.stickers.audio.AudioEngine
-import de.loicezt.stickers.video.StickerAudio
 import androidx.test.platform.app.InstrumentationRegistry
 import de.loicezt.stickers.audio.AudioEngine
 import de.loicezt.stickers.video.StickerAudio
 import java.io.File
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,11 +121,10 @@ class OfficialSoundStickerTest {
                 null,
                 null,
                 null
-            )
+            ) ?: throw AssertionError("O provider não devolveu metadados.")
             var trayName: String? = null
             metadataCursor.use { cursor ->
-                assertTrue("O provider não devolveu metadados.", cursor != null)
-                val identifierColumn = cursor!!.getColumnIndexOrThrow(
+                val identifierColumn = cursor.getColumnIndexOrThrow(
                     StickerContentProvider.STICKER_PACK_IDENTIFIER_IN_QUERY
                 )
                 val trayColumn = cursor.getColumnIndexOrThrow(
@@ -148,11 +145,10 @@ class OfficialSoundStickerTest {
                 null,
                 null,
                 null
-            )
+            ) ?: throw AssertionError("O provider não devolveu os stickers do pack.")
             var soundName: String? = null
             stickerCursor.use { cursor ->
-                assertTrue("O provider não devolveu os stickers do pack.", cursor != null)
-                assertTrue("O pack de teste não contém uma figurinha.", cursor!!.moveToFirst())
+                assertTrue("O pack de teste não contém uma figurinha.", cursor.moveToFirst())
                 soundName = cursor.getString(
                     cursor.getColumnIndexOrThrow(
                         StickerContentProvider.STICKER_SOUND_FILE_NAME_IN_QUERY
