@@ -242,19 +242,19 @@ class StickerPackPageState extends State<StickerPackPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.audio_file),
-              title: Text(sticker.soundSource == null ? "Add audio or video" : "Replace audio or video"),
+              title: Text(sticker.soundSource == null ? "Adicionar áudio ou vídeo" : "Substituir áudio ou vídeo"),
               onTap: () => Navigator.of(sheetContext).pop("pick"),
             ),
             if (sticker.soundSource != null)
               ListTile(
                 leading: const Icon(Icons.play_arrow),
-                title: const Text("Preview current sound"),
+                title: const Text("Ouvir áudio atual"),
                 onTap: () => Navigator.of(sheetContext).pop("play"),
               ),
             if (sticker.soundSource != null)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text("Remove sound"),
+                title: const Text("Remover áudio"),
                 onTap: () => Navigator.of(sheetContext).pop("remove"),
               ),
           ],
@@ -295,7 +295,7 @@ class StickerPackPageState extends State<StickerPackPage> {
                 outputPath: outputPath,
               ) ??
               (throw const FormatException(
-                "No audio track was found in the selected file.",
+                "Nenhuma faixa de áudio compatível foi encontrada no arquivo selecionado.",
               ));
         }
         await setStickerSound(widget.pack, index, soundPath);
