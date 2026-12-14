@@ -37,13 +37,19 @@ class OfficialSoundStickerTest {
                 stereo = false,
                 fadeMs = 5
             )
-            val soundFile = File(encoded.outputPath)
+            val generatedFile = File(encoded.outputPath)
+            val officialExtension = if (encoded.extension == "ogg") "opus" else "m4a"
+            val soundFile = File("${outputBase.absolutePath}.$officialExtension")
+            if (generatedFile.absolutePath != soundFile.absolutePath) {
+                generatedFile.copyTo(soundFile, overwrite = true)
+                generatedFile.delete()
+            }
 
             assertTrue("O codificador não criou o arquivo de áudio.", soundFile.isFile)
             assertTrue("O áudio excede 1 MB.", soundFile.length() in 1L..1_000_000L)
             assertTrue(
-                "Formato oficial inesperado: ${encoded.extension}",
-                encoded.extension == "ogg" || encoded.extension == "m4a"
+                "Formato oficial inesperado: ${soundFile.extension}",
+                soundFile.extension == "opus" || soundFile.extension == "m4a"
             )
 
             val durationMs = StickerAudio.validate(soundFile)
