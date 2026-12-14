@@ -112,6 +112,16 @@ public class StickerContentProvider extends ContentProvider {
         // Gets the an asset from a sticker pack
         MATCHER.addURI(authority, STICKERS_ASSET + "/*/*", STICKERS_ASSET_CODE);
 
+        // Register each tray image with the dedicated sample-provider MIME type.
+        // The generic wildcard above also matches it, but the exact URI must win
+        // so WhatsApp receives image/png rather than image/webp for tray.png.
+        for (StickerPack stickerPack : getStickerPackList()) {
+            MATCHER.addURI(
+                    authority,
+                    STICKERS_ASSET + "/" + stickerPack.identifier + "/" + trayAlias(stickerPack),
+                    STICKER_PACK_TRAY_ICON_CODE);
+        }
+
         return true;
     }
 
