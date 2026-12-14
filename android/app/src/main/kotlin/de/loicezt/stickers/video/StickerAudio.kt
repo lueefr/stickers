@@ -873,7 +873,7 @@ internal object StickerAudio {
 
     private fun requireDuration(durationMs: Long) {
         if (durationMs <= 0L || durationMs > MAX_DURATION_MS) {
-            throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
+            throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
         }
     }
 

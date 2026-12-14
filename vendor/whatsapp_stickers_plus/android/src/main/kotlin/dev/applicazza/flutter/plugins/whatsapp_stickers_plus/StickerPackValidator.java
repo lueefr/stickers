@@ -183,12 +183,18 @@ class StickerPackValidator {
     private static void validateStickerSound(
             @NonNull Context context, @NonNull String identifier, @NonNull String soundFileName)
             throws InvalidPackException {
-        if (soundFileName.length() > 128 ||
+        // A sendToWhatsApp method call temporarily encodes local file paths as
+        // mzn_fd_ tokens. They are internal ContentProvider keys, not public
+        // filenames, and can legitimately exceed WhatsApp's 128-char filename
+        // limit. The provider only resolves a token when it exactly matches a
+        // sound path already stored in this pack.
+        final boolean internalFilePath = soundFileName.startsWith("mzn_fd_");
+        if ((!internalFilePath && soundFileName.length() > 128) ||
                 !(soundFileName.endsWith(".opus") || soundFileName.endsWith(".m4a")) ||
                 soundFileName.contains("/") || soundFileName.contains("..")) {
             throw new InvalidPackException(
                     InvalidPackException.OTHER,
-                    "sticker sound must have a safe .opus or .m4a file name of at most 128 characters");
+                    "sticker sound must be a safe .opus or .m4a file name of at most 128 characters");
         }
         try {
             final byte[] bytes = StickerPackLoader.fetchStickerAsset(identifier, soundFileName, context);

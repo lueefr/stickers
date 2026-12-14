@@ -43,6 +43,10 @@ class OfficialSoundStickerTest {
             val durationMs = StickerAudio.validate(soundFile)
             assertTrue("A duração oficial excede 10 segundos: ${durationMs}ms", durationMs in 1L..10_000L)
             assertTrue("O áudio não contém dados válidos.", soundFile.length() > 96L)
+            assertTrue(
+                "A extração produziu silêncio; a faixa Opus do vídeo não foi decodificada.",
+                encoded.waveform.any { level -> level > 0 }
+            )
         } finally {
             input.delete()
             File("${outputBase.absolutePath}.ogg").delete()
