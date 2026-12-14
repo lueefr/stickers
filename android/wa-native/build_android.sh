@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-ANDROID_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+ANDROID_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 JNI_LIBS="$ANDROID_ROOT/app/src/main/jniLibs"
 SDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}}"
 NDK_VERSION="29.0.14206865"
