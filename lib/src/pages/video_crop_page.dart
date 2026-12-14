@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stickers/generated/intl/app_localizations.dart';
 import 'package:stickers/src/constants.dart';
@@ -41,12 +42,15 @@ class _VideoCropPageState extends State<VideoCropPage> {
 
   bool _ready = false;
   bool _exporting = false;
+  bool _includeVideoSound = defaultTargetPlatform == TargetPlatform.android;
   int _rotationDegrees = 0;
   AnimatedFit _fitMode = AnimatedFit.fill;
   RangeValues _range = RangeValues(0, 1);
   Duration _seekTarget = Duration.zero;
-  bool _canSeek = true;
   bool _editing = false;
+  bool _previewShouldPlay = false;
+  bool _loopSeekPending = false;
+  Future<void>? _seekOperation;
   final CropAndScaleService service = CropAndScaleService();
 
   @override
@@ -72,6 +76,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
       // belongs to impossible to add, so the trimmer starts on a window that
       // can still become a sticker.
       final range = RangeValues(0, initialTrimEndFraction(_controller.value.duration));
+      await _controller.setVolume(_includeVideoSound ? 1 : 0);
       setState(() {
         _ready = true;
         _range = range;
@@ -91,19 +96,40 @@ class _VideoCropPageState extends State<VideoCropPage> {
   }
 
   void _videoListener() {
-    if (_editing) return;
-    // No setState here on purpose: the player fires this listener on every
-    // video frame. The play button and progress indicator listen directly to
-    // the controller and rebuild only their small subtrees.
-    if (_controller.value.position > _controller.value.duration * _range.end) {
-      _requestSeek(_controller.value.duration * _range.start);
+    if (_editing || !_ready || !_previewShouldPlay || _loopSeekPending) return;
+    // The same player carries both tracks, so seeking the selected video
+    // window also restarts its audio at the same timestamp.
+    if (_controller.value.position >= _controller.value.duration * _range.end) {
+      _loopSeekPending = true;
+      unawaited(_loopSelectedWindow());
     }
+  }
+
+  Future<void> _loopSelectedWindow() async {
+    try {
+      await _controller.pause();
+      await _requestSeek(_controller.value.duration * _range.start);
+      if (mounted && _previewShouldPlay && !_editing) {
+        await _controller.play();
+      }
+    } on Exception catch (error) {
+      debugPrint("Could not loop selected video preview: $error");
+      _previewShouldPlay = false;
+    } finally {
+      _loopSeekPending = false;
+    }
+  }
+
+  void _pausePreview() {
+    _previewShouldPlay = false;
+    unawaited(_controller.pause());
   }
 
   @override
   void dispose() {
     // Dispose the controllers before super.dispose() so pending video
     // callbacks can no longer hit setState() on a disposed State.
+    _previewShouldPlay = false;
     _controller.removeListener(_videoListener);
     _controller.dispose();
     _buttonOpacity.dispose();
@@ -174,7 +200,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           builder: (context, value, _) {
                             final button = value.isPlaying
                                 ? IconButton(
-                                    onPressed: _controller.pause,
+                                    onPressed: _pausePreview,
                                     icon: const Icon(
                                       Icons.pause,
                                       color: Colors.white,
@@ -241,6 +267,42 @@ class _VideoCropPageState extends State<VideoCropPage> {
                     onChanged: (value) => setState(() => _fitMode = value),
                   ),
                 ),
+                if (defaultTargetPlatform == TargetPlatform.android)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          "Áudio da figurinha",
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: false,
+                              icon: Icon(Icons.volume_off),
+                              label: Text("Vídeo sem som"),
+                            ),
+                            ButtonSegment<bool>(
+                              value: true,
+                              icon: Icon(Icons.volume_up),
+                              label: Text("Vídeo com som"),
+                            ),
+                          ],
+                          selected: {_includeVideoSound},
+                          onSelectionChanged: _exporting
+                              ? null
+                              : (selection) {
+                                  final includeSound = selection.first;
+                                  setState(() => _includeVideoSound = includeSound);
+                                  unawaited(_controller.setVolume(includeSound ? 1 : 0));
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
                 Stack(
                   children: [
                     // Range changes are isolated from the video preview. The
@@ -255,6 +317,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           _formatTime(_controller.value.duration * range.end),
                         ),
                         onChangeStart: (_) {
+                          _previewShouldPlay = false;
                           _controller.pause();
                           _editing = true;
                           _editingNotifier.value = true;
@@ -359,7 +422,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
     } else {
       return;
     }
-    _requestSeek(seekTarget);
+    unawaited(_requestSeek(seekTarget));
     _range = range;
     _rangeNotifier.value = range;
   }
@@ -367,10 +430,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
   void _finishRangeEdit() {
     // Rewind to the selected beginning instead of seeking before the selection
     // when its ending is shorter than a second.
-    _requestSeek(_controller.value.duration * _range.start);
+    final seek = _requestSeek(_controller.value.duration * _range.start);
     _editing = false;
     _editingNotifier.value = false;
-    _play();
+    unawaited(seek.then((_) {
+      if (mounted) _play();
+    }));
   }
 
   String _formatTime(Duration value) {
@@ -380,21 +445,36 @@ class _VideoCropPageState extends State<VideoCropPage> {
     return '$minutes:$seconds';
   }
 
-  void _requestSeek(Duration time) async {
+  Future<void> _requestSeek(Duration time) {
     _seekTarget = time;
-    if (_canSeek) {
-      _canSeek = false;
-      await _controller.seekTo(time);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      _canSeek = true;
-      if (_seekTarget != time) {
-        _requestSeek(_seekTarget);
+    final active = _seekOperation;
+    if (active != null) return active;
+
+    final operation = _seekLatestTarget();
+    late final Future<void> tracked;
+    tracked = operation.whenComplete(() {
+      if (identical(_seekOperation, tracked)) _seekOperation = null;
+    });
+    _seekOperation = tracked;
+    return tracked;
+  }
+
+  Future<void> _seekLatestTarget() async {
+    try {
+      while (true) {
+        final target = _seekTarget;
+        await _controller.seekTo(target);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        if (_seekTarget == target) return;
       }
+    } on Exception catch (error) {
+      debugPrint("Could not seek video preview: $error");
     }
   }
 
   void _play() {
-    _controller.play();
+    _previewShouldPlay = true;
+    unawaited(_controller.play());
     _buttonOpacity.value = 1;
     Future<void>.delayed(const Duration(seconds: 1)).then((_) {
       if (!mounted) return;
@@ -448,16 +528,60 @@ class _VideoCropPageState extends State<VideoCropPage> {
         await subscription.cancel();
       }
       String? soundPath;
-      try {
-        soundPath = await StickerAudioService.extractVideoSound(
-          inputPath: widget.imagePath,
-          outputPath: "$mediaCacheDir/sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
-          start: start,
-          end: end,
-        );
-      } on Exception catch (error) {
-        // Unsupported source audio must not prevent the video sticker itself.
-        debugPrint("Could not extract sticker sound: $error");
+      if (_includeVideoSound) {
+        try {
+          soundPath = await StickerAudioService.extractVideoSound(
+            inputPath: widget.imagePath,
+            outputPath: "$mediaCacheDir/sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
+            start: start,
+            end: end,
+          );
+          if (soundPath == null && mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Nenhuma faixa de áudio encontrada",
+                message:
+                    "O vídeo selecionado não possui uma faixa de áudio compatível. A figurinha animada será criada sem som. Você ainda poderá anexar um arquivo de áudio ou outro vídeo no editor.",
+              ),
+            );
+          }
+        } on Exception catch (error) {
+          // Audio conversion must never prevent the visual sticker from being created.
+          debugPrint("Could not extract sticker sound: $error");
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Não foi possível extrair o áudio do vídeo",
+                message:
+                    "A figurinha animada será criada sem som. Você ainda poderá anexar um arquivo de áudio ou outro vídeo no editor.\n\n$error",
+              ),
+            );
+          }
+        }
+      }
+      String? previewVideoPath;
+      if (soundPath != null) {
+        try {
+          previewVideoPath = await StickerAudioService.mergeVideoAndSound(
+            videoPath: output,
+            soundPath: soundPath,
+            outputPath: "$mediaCacheDir/preview_${DateTime.now().millisecondsSinceEpoch}.mp4",
+          );
+        } on Exception catch (error) {
+          debugPrint("Could not prepare synchronized sticker preview: $error");
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Não foi possível sincronizar a prévia",
+                message:
+                    "O áudio foi extraído e será anexado à figurinha, mas a prévia combinada não pôde ser preparada.\n\n$error",
+              ),
+            );
+          }
+        }
       }
       if (!mounted) return;
       Navigator.of(context).pushNamed(
@@ -469,6 +593,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
           type: MediaType.video,
           soundPath: soundPath,
           replaceSound: true,
+          previewVideoPath: previewVideoPath,
         ),
       );
     } on Exception catch (e) {

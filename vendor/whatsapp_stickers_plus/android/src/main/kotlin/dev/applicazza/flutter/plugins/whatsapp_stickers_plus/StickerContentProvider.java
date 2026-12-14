@@ -60,6 +60,7 @@ public class StickerContentProvider extends ContentProvider {
 
     public static final String STICKER_FILE_NAME_IN_QUERY = "sticker_file_name";
     public static final String STICKER_FILE_EMOJI_IN_QUERY = "sticker_emoji";
+    public static final String STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY = "sticker_accessibility_text";
     public static final String STICKER_SOUND_FILE_NAME_IN_QUERY = "sticker_sound_file_name";
 
     /**
@@ -111,6 +112,16 @@ public class StickerContentProvider extends ContentProvider {
         // Gets the an asset from a sticker pack
         MATCHER.addURI(authority, STICKERS_ASSET + "/*/*", STICKERS_ASSET_CODE);
 
+        // Register each tray image with the dedicated sample-provider MIME type.
+        // The generic wildcard above also matches it, but the exact URI must win
+        // so WhatsApp receives image/png rather than image/webp for tray.png.
+        for (StickerPack stickerPack : getStickerPackList()) {
+            MATCHER.addURI(
+                    authority,
+                    STICKERS_ASSET + "/" + stickerPack.identifier + "/" + trayAlias(stickerPack),
+                    STICKER_PACK_TRAY_ICON_CODE);
+        }
+
         return true;
     }
 
@@ -157,6 +168,7 @@ public class StickerContentProvider extends ContentProvider {
                         + STICKERS;
             case STICKERS_ASSET_CODE:
                 final String assetName = uri.getLastPathSegment();
+                if (assetName != null && assetName.startsWith("tray.")) return "image/png";
                 if (assetName != null && assetName.endsWith(".opus")) return "audio/ogg";
                 if (assetName != null && assetName.endsWith(".m4a")) return "audio/mp4";
                 return "image/webp";
@@ -242,6 +254,7 @@ public class StickerContentProvider extends ContentProvider {
                 new String[] {
                         STICKER_FILE_NAME_IN_QUERY,
                         STICKER_FILE_EMOJI_IN_QUERY,
+                        STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY,
                         STICKER_SOUND_FILE_NAME_IN_QUERY
                 });
         for (StickerPack stickerPack : getStickerPackList()) {
@@ -252,6 +265,7 @@ public class StickerContentProvider extends ContentProvider {
                     cursor.addRow(new Object[] {
                             stickerAlias(sticker, i),
                             TextUtils.join(",", sticker.emojis),
+                            sticker.accessibilityText,
                             sticker.hasSound() ? soundAlias(sticker, i) : null
                     });
                 }

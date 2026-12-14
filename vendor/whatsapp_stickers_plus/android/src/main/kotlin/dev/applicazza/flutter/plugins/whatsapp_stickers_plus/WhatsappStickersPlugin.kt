@@ -132,24 +132,59 @@ public class WhatsappStickersPlugin : FlutterPlugin, MethodCallHandler, Activity
                         )
                     };
                     // send intent to whatsapp
-                    val ws = WhitelistCheck.isWhatsAppConsumerAppInstalled(context?.packageManager)
-                    if (!(ws || WhitelistCheck.isWhatsAppSmbAppInstalled(context?.packageManager))) {
+                    val appContext = context ?: throw InvalidPackException(
+                        InvalidPackException.FAILED,
+                        "No context attached"
+                    )
+                    val consumerInstalled =
+                        WhitelistCheck.isWhatsAppConsumerAppInstalled(appContext.packageManager)
+                    val businessInstalled =
+                        WhitelistCheck.isWhatsAppSmbAppInstalled(appContext.packageManager)
+                    if (!consumerInstalled && !businessInstalled) {
                         throw InvalidPackException(
                             InvalidPackException.OTHER,
                             "WhatsApp is not installed on target device!"
                         )
                     }
-                    val whatsAppPackage =
-                        if (ws) WhitelistCheck.CONSUMER_WHATSAPP_PACKAGE_NAME else WhitelistCheck.SMB_WHATSAPP_PACKAGE_NAME
                     val stickerPackIdentifier = stickerPack.identifier
                     val stickerPackName = stickerPack.name
-                    val authority: String? = context?.let { getContentProviderAuthority(it) }
+                    val authority = getContentProviderAuthority(appContext)
 
                     val intent = createIntentToAddStickerPack(
                         authority,
                         stickerPackIdentifier,
                         stickerPackName
                     )
+
+                    // Follow WhatsApp's sample flow: add to the app that does not
+                    // already contain this pack, and show the chooser only when
+                    // neither WhatsApp nor WhatsApp Business has it.
+                    val consumerWhitelisted =
+                        WhitelistCheck.isStickerPackWhitelistedInWhatsAppConsumer(
+                            appContext,
+                            stickerPackIdentifier
+                        )
+                    val businessWhitelisted =
+                        WhitelistCheck.isStickerPackWhitelistedInWhatsAppSmb(
+                            appContext,
+                            stickerPackIdentifier
+                        )
+                    val launchIntent = when {
+                        !consumerWhitelisted && !businessWhitelisted ->
+                            Intent.createChooser(intent, "ADD Sticker")
+                        !consumerWhitelisted ->
+                            intent.apply {
+                                setPackage(WhitelistCheck.CONSUMER_WHATSAPP_PACKAGE_NAME)
+                            }
+                        !businessWhitelisted ->
+                            intent.apply {
+                                setPackage(WhitelistCheck.SMB_WHATSAPP_PACKAGE_NAME)
+                            }
+                        else -> {
+                            result.error("already_added", "already_added", null)
+                            return
+                        }
+                    }
 
                     val activity = this.activity ?: throw InvalidPackException(
                         InvalidPackException.FAILED,
@@ -158,12 +193,7 @@ public class WhatsappStickersPlugin : FlutterPlugin, MethodCallHandler, Activity
                     try {
                         // Kept for onActivityResult, which answers once WhatsApp returns.
                         pendingResult = result
-                        activity.startActivityForResult(
-                            Intent.createChooser(
-                                intent,
-                                "ADD Sticker"
-                            ), ADD_PACK
-                        )
+                        activity.startActivityForResult(launchIntent, ADD_PACK)
                     } catch (e: ActivityNotFoundException) {
                         pendingResult = null
                         throw InvalidPackException(
@@ -185,7 +215,7 @@ public class WhatsappStickersPlugin : FlutterPlugin, MethodCallHandler, Activity
         authority: String?,
         identifier: String?,
         stickerPackName: String?
-    ): Intent? {
+    ): Intent {
         val intent = Intent()
         intent.action = "com.whatsapp.intent.action.ENABLE_STICKER_PACK"
         intent.putExtra(this.EXTRA_STICKER_PACK_ID, identifier)

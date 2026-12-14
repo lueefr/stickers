@@ -138,8 +138,12 @@
   "updateAvailableMessage": "A versão {latestVersion} está disponível. Versão instalada: {currentVersion}.",
   "@updateAvailableMessage": {
     "placeholders": {
-      "latestVersion": {"type": "String"},
-      "currentVersion": {"type": "String"}
+      "latestVersion": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "releaseNotes": "Novidades",
@@ -149,28 +153,40 @@
   "downloadingUpdateMessage": "Baixando a versão {version}",
   "@downloadingUpdateMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadProgress": "{received} de {total} ({percentage}%)",
   "@updateDownloadProgress": {
     "placeholders": {
-      "received": {"type": "String"},
-      "total": {"type": "String"},
-      "percentage": {"type": "String"}
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "percentage": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadBytesReceived": "{received} baixados",
   "@updateDownloadBytesReceived": {
     "placeholders": {
-      "received": {"type": "String"}
+      "received": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadComplete": "Download concluído",
   "updateDownloadedMessage": "A versão {version} foi baixada e está pronta para instalar.",
   "@updateDownloadedMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "installUpdate": "Instalar",
@@ -185,7 +201,9 @@
   "appIsUpToDateMessage": "Você já tem a versão mais recente ({currentVersion}).",
   "@appIsUpToDateMessage": {
     "placeholders": {
-      "currentVersion": {"type": "String"}
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "updateCheckFailed": "Não foi possível verificar atualizações",
@@ -201,18 +219,21 @@
   "animatedStickerDurationLimit": "O WhatsApp só aceita figurinhas animadas de até {seconds} segundos, então um vídeo mais longo usa os primeiros {seconds} segundos.",
   "@animatedStickerDurationLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "gifTrimmedToLimit": "Apenas os primeiros {seconds} segundos do GIF couberam no limite do WhatsApp, então a figurinha foi cortada. ",
   "@gifTrimmedToLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "animatedStickerReadyToSend": "Figurinha pronta. Adicione o pacote ao WhatsApp para usá-la.",
-  "creatingAnimatedSticker": "Criando figurinha animada..."
-,
+  "creatingAnimatedSticker": "Criando figurinha animada...",
   "cropDragHint": "Arraste para reposicionar, aproxime com dois dedos e ajuste as bordas.",
   "cropFree": "Livre",
   "cropSquare": "Quadrado",

@@ -141,8 +141,12 @@
   "updateAvailableMessage": "Version {latestVersion} is available. Installed version: {currentVersion}.",
   "@updateAvailableMessage": {
     "placeholders": {
-      "latestVersion": {"type": "String"},
-      "currentVersion": {"type": "String"}
+      "latestVersion": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "releaseNotes": "What's new",
@@ -152,28 +156,40 @@
   "downloadingUpdateMessage": "Downloading version {version}",
   "@downloadingUpdateMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadProgress": "{received} of {total} ({percentage}%)",
   "@updateDownloadProgress": {
     "placeholders": {
-      "received": {"type": "String"},
-      "total": {"type": "String"},
-      "percentage": {"type": "String"}
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "percentage": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadBytesReceived": "{received} downloaded",
   "@updateDownloadBytesReceived": {
     "placeholders": {
-      "received": {"type": "String"}
+      "received": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadComplete": "Download complete",
   "updateDownloadedMessage": "Version {version} is ready to install.",
   "@updateDownloadedMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "installUpdate": "Install",
@@ -188,7 +204,9 @@
   "appIsUpToDateMessage": "You already have the newest version ({currentVersion}).",
   "@appIsUpToDateMessage": {
     "placeholders": {
-      "currentVersion": {"type": "String"}
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "updateCheckFailed": "Couldn't check for updates",
@@ -204,18 +222,21 @@
   "animatedStickerDurationLimit": "WhatsApp only accepts animated stickers of up to {seconds} seconds, so a longer video uses its first {seconds} seconds.",
   "@animatedStickerDurationLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "gifTrimmedToLimit": "Only the first {seconds} seconds of the GIF fit WhatsApp's limit, so the sticker was cut. ",
   "@gifTrimmedToLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "animatedStickerReadyToSend": "Sticker ready. Add the pack to WhatsApp to use it.",
-  "creatingAnimatedSticker": "Creating animated sticker..."
-,
+  "creatingAnimatedSticker": "Creating animated sticker...",
   "cropDragHint": "Drag to reposition, pinch to zoom, and adjust the edges.",
   "cropFree": "Free",
   "cropSquare": "Square",

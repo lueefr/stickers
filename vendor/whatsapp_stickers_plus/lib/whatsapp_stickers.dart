@@ -41,9 +41,12 @@ class WhatsappStickers {
     return await _channel.invokeMethod<bool>('retainStickerPacks', {'identifiers': identifiers.toList()}) ?? false;
   }
 
-  void addSticker(WhatsappStickerImage image, List<String> emojis, {WhatsappStickerSound? sound}) {
+  void addSticker(WhatsappStickerImage image, List<String> emojis, {WhatsappStickerSound? sound, String? accessibilityText}) {
     final sticker = <String, dynamic>{"path": image.path, "emojis": emojis};
     if (sound != null) sticker["sound"] = sound.path;
+    if (accessibilityText != null && accessibilityText.isNotEmpty) {
+      sticker["accessibilityText"] = accessibilityText;
+    }
     _stickers.add(sticker);
   }
 

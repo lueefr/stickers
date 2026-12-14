@@ -63,17 +63,23 @@ class StickerPack {
       final soundSource = sticker.soundSource;
       final WhatsappStickerSound? sound;
       if (soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
-        await StickerAudioService.validate(soundSource);
+        final duration = await StickerAudioService.validate(soundSource);
+        final size = await File(soundSource).length();
+        if (duration > const Duration(seconds: 10) || size > 1_000_000) {
+          throw const FormatException(
+"O pack oficial aceita áudio de até 10 segundos e 1 MB por figurinha.",
+          );
+        }
         sound = WhatsappStickerSound.fromFile(soundSource);
       } else {
-        // Keep cross-platform backups usable: iOS sends the sticker image and
-        // retains its sidecar locally, but omits sound until native support exists.
+        // Keep the local sound sidecar on platforms without official sound support.
         sound = null;
       }
       stickerPack.addSticker(
         sticker.getWhatsappStickerImage(),
         sticker.emojis,
         sound: sound,
+        accessibilityText: sticker.accessibilityText,
       );
     }
 

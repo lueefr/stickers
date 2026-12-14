@@ -202,6 +202,7 @@ class StickersAppState extends State<StickersApp> {
                         popCount: args.popCount,
                         soundPath: args.soundPath,
                         replaceSound: args.replaceSound,
+                        previewVideoPath: args.previewVideoPath,
                       ),
                     );
                   case StickerPackPage.routeName:

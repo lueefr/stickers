@@ -47,6 +47,7 @@ class EditPage extends StatefulWidget {
     this.popCount = 2,
     this.soundPath,
     this.replaceSound = false,
+    this.previewVideoPath,
   });
 
   static const routeName = "/edit";
@@ -55,6 +56,7 @@ class EditPage extends StatefulWidget {
   final int popCount;
   final String? soundPath;
   final bool replaceSound;
+  final String? previewVideoPath;
 
   @override
   State<EditPage> createState() => _EditPageState();
@@ -94,19 +96,29 @@ class _EditPageState extends State<EditPage> {
             (widget.index >= 0 && widget.index < widget.pack.stickers.length
                 ? widget.pack.stickers[widget.index].soundSource
                 : null);
+    _previewSourceHasSound = widget.previewVideoPath != null;
     if (widget.mediaType == MediaType.video) {
       final controller = VideoPlayerController.file(
-        _source,
+        File(widget.previewVideoPath ?? widget.imagePath),
         viewType: VideoViewType.textureView,
         videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
       );
       _controller = controller;
       controller.setLooping(true);
-      controller.setVolume(0);
-      controller.initialize().then((_) {
+      controller.setVolume(_previewSourceHasSound && _soundPath != null ? 1 : 0);
+      _soundPlaying = _previewSourceHasSound && _soundPath != null;
+      controller.initialize().then((_) async {
         if (!mounted) return;
-        controller.play();
-        setState(() {});
+        await controller.play();
+        if (_soundPath != null && !_previewSourceHasSound) {
+          try {
+            await _replaceVideoPreview(_soundPath, playSound: true);
+            _soundPlaying = true;
+          } on Exception catch (error) {
+            debugPrint("Could not prepare synchronized sticker sound preview: $error");
+          }
+        }
+        if (mounted) setState(() {});
       });
     } else {
       // The editor canvas is at most 512 logical pixels. Decoding the source at
@@ -130,6 +142,7 @@ class _EditPageState extends State<EditPage> {
   String? _soundPath;
   bool _soundChanged = false;
   bool _soundPlaying = false;
+  bool _previewSourceHasSound = false;
   VideoPlayerController? _controller;
 
   @override
@@ -446,7 +459,7 @@ else if (videoController != null)
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text("Sticker sound"),
+                          const Text("Som da figurinha"),
                           Text(
                             _soundPath == null
                                 ? "No sound attached"
@@ -460,12 +473,12 @@ else if (videoController != null)
                     ),
                     if (_soundPath != null)
                       IconButton(
-                        tooltip: _soundPlaying ? "Stop preview" : "Play preview",
+                        tooltip: _soundPlaying ? "Parar prévia" : "Reproduzir prévia",
                         onPressed: _exporting ? null : _toggleSoundPreview,
                         icon: Icon(_soundPlaying ? Icons.stop : Icons.play_arrow),
                       ),
                     IconButton(
-                      tooltip: _soundPath == null ? "Add audio" : "Replace audio",
+                      tooltip: _soundPath == null ? "Adicionar áudio ou vídeo" : "Substituir áudio ou vídeo",
                       onPressed: _exporting ? null : _pickSound,
                       icon: const Icon(Icons.audio_file),
                     ),
@@ -566,25 +579,71 @@ else if (videoController != null)
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: const ["opus", "m4a"],
+        allowedExtensions: const [
+          "opus", "m4a", "aac", "mp3", "wav", "ogg", "oga", "flac", "amr", "3gp",
+          "mp4", "m4v", "mov", "mkv", "webm", "avi",
+        ],
       );
-      final path = file?.path;
-      if (path == null) return;
-      final duration = await StickerAudioService.validate(path);
+      final inputPath = file?.path;
+      if (inputPath == null) return;
+
+      final extension = inputPath.split('.').last.toLowerCase();
+      final String soundPath;
+      if (extension == "m4a") {
+        await StickerAudioService.validate(inputPath);
+        soundPath = inputPath;
+      } else {
+        await ensureMediaCacheDir();
+        final outputPath =
+            "$mediaCacheDir/imported_sound_${DateTime.now().millisecondsSinceEpoch}.m4a";
+        soundPath = await StickerAudioService.importAudioFile(
+              inputPath: inputPath,
+              outputPath: outputPath,
+            ) ??
+            (throw const FormatException(
+              "Nenhuma faixa de áudio compatível foi encontrada no arquivo selecionado.",
+            ));
+      }
+
       await StickerAudioService.stop();
       if (!mounted) return;
+      var previewReady = widget.mediaType != MediaType.video;
+      if (widget.mediaType == MediaType.video) {
+        try {
+          await _replaceVideoPreview(soundPath, playSound: true);
+          previewReady = true;
+        } on Exception catch (error) {
+          // Keep the selected sound attached even when the optional preview file
+          // cannot be muxed on this device.
+          debugPrint("Could not prepare synchronized sticker preview: $error");
+          await _controller?.setVolume(0);
+          _previewSourceHasSound = false;
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Áudio anexado; prévia indisponível",
+                message:
+                    "O áudio será salvo na figurinha, mas não foi possível preparar a prévia sincronizada neste dispositivo.\n\n$error",
+              ),
+            );
+          }
+        }
+      }
+      if (!mounted) return;
       setState(() {
-        _soundPath = path;
+        _soundPath = soundPath;
         _soundChanged = true;
-        _soundPlaying = false;
+        _soundPlaying = widget.mediaType == MediaType.video && previewReady;
       });
+      final duration = await StickerAudioService.validate(soundPath);
       debugPrint("Selected sticker audio: ${duration.inMilliseconds}ms");
     } on Exception catch (error) {
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (context) => ErrorDialog(
-          title: "Invalid sticker sound",
+          title: "Áudio da figurinha inválido",
           message: error.toString(),
         ),
       );
@@ -595,6 +654,23 @@ else if (videoController != null)
     final path = _soundPath;
     if (path == null) return;
     try {
+      final controller = _controller;
+      if (controller != null) {
+        if (_soundPlaying) {
+          await controller.setVolume(0);
+          if (mounted) setState(() => _soundPlaying = false);
+        } else {
+          if (!_previewSourceHasSound) {
+            await _replaceVideoPreview(path, playSound: true);
+          } else {
+            await controller.setVolume(1);
+            if (!controller.value.isPlaying) await controller.play();
+          }
+          if (mounted) setState(() => _soundPlaying = true);
+        }
+        return;
+      }
+
       if (_soundPlaying) {
         await StickerAudioService.stop();
         if (mounted) setState(() => _soundPlaying = false);
@@ -608,20 +684,94 @@ else if (videoController != null)
       await showDialog<void>(
         context: context,
         builder: (context) => ErrorDialog(
-          title: "Audio preview failed",
+          title: "Falha ao reproduzir áudio",
           message: error.toString(),
         ),
       );
     }
   }
 
+  Future<void> _replaceVideoPreview(
+    String? soundPath, {
+    required bool playSound,
+  }) async {
+    if (widget.mediaType != MediaType.video) return;
+    final previous = _controller;
+    if (previous == null) return;
+
+    final wasPlaying = previous.value.isPlaying;
+
+    final String sourcePath;
+    if (soundPath == null) {
+      sourcePath = _source.path;
+    } else {
+      await ensureMediaCacheDir();
+      var previewSoundPath = soundPath;
+      if (!soundPath.toLowerCase().endsWith(".m4a")) {
+        previewSoundPath = await StickerAudioService.importAudioFile(
+              inputPath: soundPath,
+              outputPath:
+                  "$mediaCacheDir/preview_sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
+            ) ??
+            (throw const FormatException(
+              "Não foi possível converter o áudio para a prévia.",
+            ));
+      }
+      sourcePath = await StickerAudioService.mergeVideoAndSound(
+        videoPath: _source.path,
+        soundPath: previewSoundPath,
+        outputPath:
+            "$mediaCacheDir/preview_${DateTime.now().millisecondsSinceEpoch}.mp4",
+      );
+    }
+
+    // Keep the current preview playing while the replacement MP4 is prepared.
+    // Only pause it once the synchronized source is ready to be switched in.
+    final position = previous.value.position;
+    await previous.pause();
+    final next = VideoPlayerController.file(
+      File(sourcePath),
+      viewType: VideoViewType.textureView,
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    var installed = false;
+    try {
+      await next.initialize();
+      await next.setLooping(true);
+      await next.setVolume(playSound ? 1 : 0);
+      if (position < next.value.duration) await next.seekTo(position);
+      if (!mounted) {
+        await next.dispose();
+        if (wasPlaying && previous.value.isInitialized) await previous.play();
+        return;
+      }
+      setState(() {
+        _controller = next;
+        _previewSourceHasSound = soundPath != null;
+      });
+      installed = true;
+      await previous.dispose();
+      if (wasPlaying || playSound) await next.play();
+    } catch (_) {
+      if (installed) {
+        if (wasPlaying && next.value.isInitialized) await next.play();
+      } else {
+        await next.dispose();
+        if (wasPlaying && previous.value.isInitialized) await previous.play();
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _removeSound() async {
     await StickerAudioService.stop();
+    if (_controller != null) await _controller!.setVolume(0);
     if (!mounted) return;
     setState(() {
       _soundPath = null;
       _soundChanged = true;
       _soundPlaying = false;
+      _previewSourceHasSound = false;
     });
   }
 
@@ -687,22 +837,34 @@ else if (videoController != null)
     final boundary = _overlayKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final pixelRatio = 512 / boundary.size.width;
     final image = await boundary.toImage(pixelRatio: pixelRatio);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
+    try {
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) {
+        throw StateError("Não foi possível gerar o PNG de sobreposição.");
+      }
+      return byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
+      );
+    } finally {
+      image.dispose();
+    }
   }
 
   Future<Uint8List> exportAnimatedSticker(Uint8List overlayPng, BuildContext context) async {
-    final overlayOption = ImageEditorOption()..outputFormat = const OutputFormat.webp_lossless();
-    final out = await ImageEditor.editImageAndGetFile(image: overlayPng, imageEditorOption: overlayOption);
     final service = OverlayAndEncodeService();
     // The cache directory can be wiped by the OS at any time without the app
     // restarting, so make sure it is there before writing into it.
     await ensureMediaCacheDir();
-    final output = File("$mediaCacheDir/exported_${DateTime.now().millisecondsSinceEpoch}.webp");
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final overlayFile = File("$mediaCacheDir/overlay_$stamp.png");
+    await overlayFile.writeAsBytes(overlayPng, flush: true);
+    final output = File("$mediaCacheDir/exported_$stamp.webp");
     Stopwatch sw = Stopwatch()..start();
     Uint8List? data;
     double quality = 60;
     int fps = 24;
+    String? lastError;
 
     try {
       for (int attempt = 0; attempt < 3; attempt++) {
@@ -736,13 +898,16 @@ else if (videoController != null)
         late final Progress result;
         try {
           await service.start(
-              videoFile: _source.path, overlayFile: out.path, outputFile: output.path, config: config, fps: fps);
+              videoFile: _source.path, overlayFile: overlayFile.path, outputFile: output.path, config: config, fps: fps);
           result = await completion.future.timeout(const Duration(minutes: 3));
         } finally {
           await subscription.cancel();
         }
         if (result.status != Status.success) {
-          debugPrint("Export attempt ${attempt + 1} ended with ${result.status.name}");
+          lastError = result.error ?? lastError;
+          debugPrint(
+            "Export attempt ${attempt + 1} ended with ${result.status.name}: ${result.error ?? "no native error detail"}",
+          );
           quality -= 20;
           fps = max(1, (fps / 2).round());
           continue;
@@ -769,7 +934,11 @@ else if (videoController != null)
         }
       }
       if (data == null) {
-        throw Exception("The video could not be converted to a sticker");
+        throw Exception(
+          lastError == null
+              ? "The video could not be converted to a sticker"
+              : "The video could not be converted to a sticker: $lastError",
+        );
       }
       if (data.lengthInBytes / 1024 > 500) {
         if (!context.mounted) throw Exception();

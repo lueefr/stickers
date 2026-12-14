@@ -56,9 +56,11 @@ public class ConfigFileManager {
         for (Map<String, Object> entry : stickers) {
             String soundPath = (String) entry.get("sound");
             String soundFileName = soundPath == null ? null : getFileName(soundPath);
+            String accessibilityText = (String) entry.get("accessibilityText");
             Sticker s = new Sticker(
                     getFileName((String) entry.get("path")),
                     (List<String>) entry.get("emojis"),
+                    accessibilityText,
                     soundFileName);
 
             newStickers.add(s);
@@ -156,6 +158,9 @@ public class ConfigFileManager {
                 stickerObj.put("image_file", stickerFileName);
                 if (_sticker.soundFileName != null) {
                     stickerObj.put("sound_file", _sticker.soundFileName);
+                }
+                if (_sticker.accessibilityText != null && !_sticker.accessibilityText.isEmpty()) {
+                    stickerObj.put("accessibility_text", _sticker.accessibilityText);
                 }
                 JSONArray _emojies = new JSONArray();
                 for (String emoji : _sticker.emojis) {

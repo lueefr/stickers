@@ -31,6 +31,12 @@ if (flutterVersionName == null) {
 }
 
 android {
+    // WhatsApp reads these files through AssetManager.openFd() in the
+    // ContentProvider; compressed assets cannot be exposed as file descriptors.
+    aaptOptions {
+        noCompress "webp", "opus", "m4a"
+    }
+
     namespace "de.loicezt.stickers"
     compileSdk 36
     // Use Flutter's NDK version to stay compatible with AGP 9 defaults.
@@ -58,6 +64,7 @@ android {
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -127,4 +134,6 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core:1.15.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

@@ -16,6 +16,7 @@ import de.loicezt.stickers.video.GifToWebP
 import de.loicezt.stickers.video.LibWebP
 import de.loicezt.stickers.video.OverlayAndEncode
 import de.loicezt.stickers.video.StickerAudio
+import de.loicezt.stickers.audio.AudioEngine
 import de.loicezt.stickers.video.WebPConfig
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -228,7 +229,6 @@ class MainActivity : FlutterActivity() {
                     cropAndScale.cancel()
                     result.success(null)
                 }
-
                 else -> result.notImplemented()
             }
         }
@@ -238,6 +238,55 @@ class MainActivity : FlutterActivity() {
             AUDIO_CHANNEL_NAME
         ).setMethodCallHandler { call, result ->
             when (call.method) {
+                "encodeOfficialStickerSound" -> {
+                    val inputPath = call.argument<String>("inputPath")
+                    val outputBasePath = call.argument<String>("outputBasePath")
+                    val startMs = call.argument<Number>("startMs")?.toLong()
+                    val endMs = call.argument<Number>("endMs")?.toLong()
+                    if (inputPath.isNullOrBlank() || outputBasePath.isNullOrBlank() ||
+                        startMs == null || endMs == null || endMs <= startMs
+                    ) {
+                        result.error("INVALID_ARGUMENTS", "Faltam o arquivo de origem ou o intervalo do áudio.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        val outputBase = File(outputBasePath)
+                        outputBase.parentFile?.mkdirs()
+                        try {
+                            // Leave codec padding headroom so the encoded track remains <= 10 seconds.
+                            val safeEndMs = minOf(endMs, startMs + 9_900L)
+                            val encoded = AudioEngine.extractAndEncodeAudio(
+                                inputFile = File(inputPath),
+                                outputBaseNoExt = outputBase,
+                                startMs = startMs,
+                                endMs = safeEndMs,
+                                bitrateKbps = AudioEngine.DEFAULT_OPUS_KBPS,
+                                stereo = false,
+                                fadeMs = 5
+                            )
+                            val generated = File(encoded.outputPath)
+                            val extension = if (encoded.extension == "ogg") "opus" else "m4a"
+                            val output = File("${outputBase.absolutePath}.$extension")
+                            if (generated.absolutePath != output.absolutePath) {
+                                generated.copyTo(output, overwrite = true)
+                                generated.delete()
+                            }
+                            val durationMs = StickerAudio.validate(output)
+                            if (durationMs > 10_000L || output.length() > 1_000_000L) {
+                                output.delete()
+                                throw IllegalArgumentException("O áudio precisa ter até 10 segundos e 1 MB.")
+                            }
+                            withContext(Dispatchers.Main) { result.success(output.absolutePath) }
+                        } catch (error: Exception) {
+                            File("${outputBase.absolutePath}.ogg").delete()
+                            File("${outputBase.absolutePath}.m4a").delete()
+                            withContext(Dispatchers.Main) {
+                                result.error("OFFICIAL_AUDIO_ENCODING_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+
                 "validate" -> {
                     val path = call.argument<String>("path")
                     if (path.isNullOrBlank()) {
@@ -283,6 +332,34 @@ class MainActivity : FlutterActivity() {
                         } catch (error: Exception) {
                             withContext(Dispatchers.Main) {
                                 result.error("AUDIO_EXTRACTION_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+
+                "mergeVideoAndSound" -> {
+                    val videoPath = call.argument<String>("videoPath")
+                    val soundPath = call.argument<String>("soundPath")
+                    val outputPath = call.argument<String>("outputPath")
+                    if (videoPath.isNullOrBlank() || soundPath.isNullOrBlank() ||
+                        outputPath.isNullOrBlank()
+                    ) {
+                        result.error("INVALID_ARGUMENTS", "Faltam os caminhos do vídeo, áudio ou saída.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val output = StickerAudio.mergeVideoAndSound(
+                                File(videoPath),
+                                File(soundPath),
+                                File(outputPath)
+                            )
+                            withContext(Dispatchers.Main) {
+                                result.success(output.absolutePath)
+                            }
+                        } catch (error: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("PREVIEW_MUX_FAILED", error.message, null)
                             }
                         }
                     }
@@ -381,12 +458,17 @@ class MainActivity : FlutterActivity() {
 
                     eventScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
                     eventScope?.launch {
-                        overlayAndEncode.status.combine(overlayAndEncode.progress) { status, progress ->
+                        combine(
+                            overlayAndEncode.status,
+                            overlayAndEncode.progress,
+                            overlayAndEncode.error
+                        ) { status, progress, error ->
                             mapOf(
                                 "status" to status.name,
                                 "progress" to progress.progress,
                                 "currentFrame" to progress.currentFrame,
-                                "totalFrames" to progress.totalFrames
+                                "totalFrames" to progress.totalFrames,
+                                "error" to error
                             )
                         }.collect { update ->
                             events.success(update)

@@ -1,13 +1,13 @@
 package de.loicezt.stickers.video
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +37,8 @@ class OverlayAndEncode {
 
     private val _progress = MutableStateFlow(ProgressState())
     val progress = _progress.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var encodeJob: Job? = null
@@ -49,7 +51,7 @@ class OverlayAndEncode {
     /**
      * Starts the video overlay and WebP encoding process.
      * @param videoFile The source video file.
-     * @param overlayFile The static WebP image to overlay.
+     * @param overlayFile The static PNG image to overlay.
      * @param outputFile The destination file for the animated WebP.
      * @param config Configuration for the WebP encoder.
      * @param maxFps The maximum frames per second for the output. If null, uses original FPS.
@@ -70,6 +72,7 @@ class OverlayAndEncode {
         encodeJob = scope.launch {
             _status.value = State.RUNNING
             _progress.value = ProgressState()
+            _error.value = null
             try {
                 // MODIFIED: Pass maxFps to the encoding function
                 val webpData = doOverlayAndEncode(videoFile, overlayFile, config, maxFps)
@@ -84,6 +87,7 @@ class OverlayAndEncode {
                 _status.value = State.CANCELLED
                 Log.d(LOG_TAG, "Encoding was cancelled.")
             } catch (e: Exception) {
+                _error.value = e.message ?: e.javaClass.simpleName
                 _status.value = State.FAILED
                 Log.e(LOG_TAG, "Encoding failed with an exception.", e)
             } finally {
@@ -147,19 +151,21 @@ class OverlayAndEncode {
                 val totalFrames = ((durationUs / 1_000_000.0) * targetFrameRate).toInt().coerceAtLeast(0)
                 _progress.value = ProgressState(totalFrames = totalFrames)
 
-                val webpBytes = overlayFile.readBytes()
-                val webpInfo = webpEncoder.nativeGetInfo(webpBytes)
-                    ?: throw IllegalStateException("Could not read WebP overlay info.")
-                val overlayWidth = webpInfo[0]
-                val overlayHeight = webpInfo[1]
-
-                overlayBitmap = createBitmap(overlayWidth, overlayHeight)
-                val pixelBufferForOverlay = ByteBuffer.allocateDirect(overlayWidth * overlayHeight * 4)
-                if (!webpEncoder.nativeDecode(webpBytes, pixelBufferForOverlay, overlayWidth * 4)) {
-                    throw IllegalStateException("Failed to decode WebP overlay image.")
+                if (!overlayFile.isFile || overlayFile.length() <= 0L) {
+                    throw IllegalArgumentException("O PNG de sobreposição não está disponível.")
                 }
-                pixelBufferForOverlay.rewind()
-                overlayBitmap.copyPixelsFromBuffer(pixelBufferForOverlay)
+                val bitmapOptions = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inScaled = false
+                }
+                val decodedOverlay = BitmapFactory.decodeFile(
+                    overlayFile.absolutePath,
+                    bitmapOptions
+                ) ?: throw IllegalStateException("Não foi possível decodificar a imagem PNG de sobreposição.")
+                overlayBitmap = decodedOverlay
+                if (decodedOverlay.width <= 0 || decodedOverlay.height <= 0) {
+                    throw IllegalStateException("A imagem de sobreposição possui dimensões inválidas.")
+                }
 
                 glProcessor.setup(OUTPUT_DIMENSION, OUTPUT_DIMENSION, videoWidth, videoHeight)
                 if (!webpEncoder.nativeInitEncoder(OUTPUT_DIMENSION, OUTPUT_DIMENSION, config)) {

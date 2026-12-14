@@ -56,6 +56,7 @@ add_library(${CMAKE_PROJECT_NAME} SHARED
 target_link_libraries(${CMAKE_PROJECT_NAME}
         webp-static
         android
+        dl
         log)
 
 # Hide the static codec API from the shared object's dynamic symbol table.

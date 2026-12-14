@@ -409,6 +409,7 @@ class EditArguments {
   MediaType type;
   String? soundPath;
   bool replaceSound;
+  String? previewVideoPath;
 
   /// Number of pages the editor should close after saving.
   /// Cropped media closes both the editor and crop page; direct editing closes only the editor.
@@ -421,6 +422,7 @@ class EditArguments {
     this.type = MediaType.picture,
     this.soundPath,
     this.replaceSound = false,
+    this.previewVideoPath,
     this.popCount = 2,
   });
 }

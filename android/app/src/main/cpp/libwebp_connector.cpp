@@ -36,6 +36,13 @@ static EncoderState *state = nullptr;
  * Deletes the current encoder state, if any.
  * Does nothing when no encoder is initialized.
  */
+static void throwJavaException(JNIEnv *env, const char *message) {
+    jclass exceptionClass = env->FindClass("java/lang/IllegalStateException");
+    if (exceptionClass == nullptr) return;
+    env->ThrowNew(exceptionClass, message);
+    env->DeleteLocalRef(exceptionClass);
+}
+
 static void freeEncoderState() {
     if (state == nullptr) return;
     if (state->anim_encoder != nullptr) {
@@ -296,6 +303,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrameYuv(
 
     if (state == nullptr || state->anim_encoder == nullptr) {
         LOGE("Cannot add frame. Encoder not initialized.");
+        throwJavaException(env, "Animated WebP encoder is not initialized.");
         return;
     }
 
@@ -313,6 +321,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrameYuv(
     WebPPicture pic;
     if (!WebPPictureInit(&pic)) {
         LOGE("Failed to init WebPPicture");
+        throwJavaException(env, "Could not initialize a WebP frame.");
         return;
     }
     pic.width = state->frame_width;
@@ -415,6 +424,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
 
     if (state == nullptr || state->anim_encoder == nullptr) {
         LOGE("Cannot add frame. Encoder not initialized.");
+        throwJavaException(env, "Animated WebP encoder is not initialized.");
         return;
     }
 
@@ -422,6 +432,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
     auto *pixels = static_cast<uint8_t *>(env->GetDirectBufferAddress(frameBuffer));
     if (pixels == nullptr) {
         LOGE("Failed to get direct buffer address.");
+        throwJavaException(env, "Could not access the encoded video frame buffer.");
         return;
     }
 
@@ -429,6 +440,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
     WebPPicture pic;
     if (!WebPPictureInit(&pic)) {
         LOGE("Failed to init WebPPicture");
+        throwJavaException(env, "Could not initialize a WebP frame.");
         return;
     }
     pic.width = state->frame_width;
@@ -440,15 +452,23 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
         LOGE("Failed to import frame pixels. Error: %s (%d)",
              getWebPErrorString(pic.error_code), pic.error_code);
         WebPPictureFree(&pic);
+        throwJavaException(
+            env,
+            "Could not import the video frame pixels into the WebP encoder."
+        );
         return;
     }
 
     // 4. Add the picture to the animation encoder
     //logWebPConfig(&state->config);
     if (!WebPAnimEncoderAdd(state->anim_encoder, &pic, timestampMs, &state->config)) {
-        const char *error_string = getWebPErrorString(pic.error_code);
-        LOGE("Failed to add frame to WebPAnimEncoder at timestamp %d. Error: %s (%d)",
-             timestampMs, error_string, pic.error_code);
+        const char *error_string = WebPAnimEncoderGetError(state->anim_encoder);
+        const std::string message = std::string("Could not add a video frame to animated WebP: ") +
+            (error_string == nullptr || error_string[0] == '\0' ? "unknown encoder error" : error_string);
+        LOGE("%s (timestamp %d, picture error %d)", message.c_str(), timestampMs, pic.error_code);
+        WebPPictureFree(&pic);
+        throwJavaException(env, message.c_str());
+        return;
     } else {
         // Remember when the last frame starts and how long the frames are, so
         // that nativeReleaseEncoder() can end the animation at a timestamp that
@@ -470,7 +490,10 @@ Java_de_loicezt_stickers_video_LibWebP_nativeReleaseEncoder(
         jobject /* this */) {
 
 
-    if (state == nullptr) { /* ... error handling ... */ return nullptr; }
+    if (state == nullptr || state->anim_encoder == nullptr) {
+        throwJavaException(env, "Animated WebP encoder is not initialized.");
+        return nullptr;
+    }
 
     // Assemble the animation.
     // The timestamp of this empty frame marks the end of the animation. It must
@@ -481,14 +504,23 @@ Java_de_loicezt_stickers_video_LibWebP_nativeReleaseEncoder(
                                  ? 0
                                  : state->last_timestamp_ms + frame_interval_ms;
     if (!WebPAnimEncoderAdd(state->anim_encoder, nullptr, end_timestamp_ms, nullptr)) {
-        LOGE("Could not add the end frame at %d ms. The last frame keeps its default duration.",
-             end_timestamp_ms);
+        const char *error = WebPAnimEncoderGetError(state->anim_encoder);
+        const std::string message = std::string("Could not finish the animated WebP timeline: ") +
+            (error == nullptr || error[0] == '\0' ? "unknown encoder error" : error);
+        LOGE("%s (end timestamp %d)", message.c_str(), end_timestamp_ms);
+        freeEncoderState();
+        throwJavaException(env, message.c_str());
+        return nullptr;
     }
     WebPData webp_data;
     WebPDataInit(&webp_data);
     if (!WebPAnimEncoderAssemble(state->anim_encoder, &webp_data)) {
-        LOGE("Failed to assemble final WebP animation.");
+        const char *error = WebPAnimEncoderGetError(state->anim_encoder);
+        const std::string message = std::string("Could not assemble the animated WebP: ") +
+            (error == nullptr || error[0] == '\0' ? "unknown encoder error" : error);
+        LOGE("%s", message.c_str());
         freeEncoderState();
+        throwJavaException(env, message.c_str());
         return nullptr;
     }
 
@@ -496,7 +528,19 @@ Java_de_loicezt_stickers_video_LibWebP_nativeReleaseEncoder(
 
     // --- NEW: Create a Java byte array and copy the data into it ---
     jbyteArray byteArray = env->NewByteArray(webp_data.size);
+    if (byteArray == nullptr) {
+        WebPDataClear(&webp_data);
+        freeEncoderState();
+        throwJavaException(env, "Could not allocate the final animated WebP byte array.");
+        return nullptr;
+    }
     void *temp = env->GetPrimitiveArrayCritical(byteArray, nullptr);
+    if (temp == nullptr) {
+        WebPDataClear(&webp_data);
+        freeEncoderState();
+        throwJavaException(env, "Could not access the final animated WebP byte array.");
+        return nullptr;
+    }
     memcpy(temp, webp_data.bytes, webp_data.size);
     env->ReleasePrimitiveArrayCritical(byteArray, temp, 0);
     // --- End of new code ---

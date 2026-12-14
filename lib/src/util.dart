@@ -28,35 +28,42 @@ String? authorValidator(String? value, BuildContext context) {
   return null;
 }
 
+Future<void> _showWhatsappError(Object error) async {
+  final dialogContext = navigatorKey.currentContext;
+  if (dialogContext == null) return;
+
+  final l10n = AppLocalizations.of(dialogContext)!;
+  final String message;
+  if (error is WhatsappStickersException) {
+    message = error.cause ?? error.runtimeType.toString();
+  } else if (error is PlatformException &&
+      error.message == "WhatsApp is not installed on target device!") {
+    message = l10n.whatsappNotInstalled;
+  } else if (error is PlatformException) {
+    message = error.message ?? "";
+  } else {
+    message = error.toString();
+  }
+
+  await showDialog<void>(
+    context: dialogContext,
+    builder: (_) => ErrorDialog(
+      title: l10n.couldnTAddStickerPack,
+      message: message,
+    ),
+  );
+}
+
 Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext context) async {
   try {
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {
-  } on WhatsappStickersException catch (e) {
-    showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (_) => ErrorDialog(
-        title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-        message: e.cause ?? e.runtimeType.toString(),
-      ),
-    );
-  } on PlatformException catch (e) {
-    if (e.message == "WhatsApp is not installed on target device!") {
-      showDialog(
-          context: navigatorKey.currentContext!,
-          builder: (_) => ErrorDialog(
-              title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-              message: AppLocalizations.of(context)!.whatsappNotInstalled));
-    } else {
-      showDialog(
-          context: navigatorKey.currentContext!,
-          builder: (_) =>
-              ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.message ?? ""));
-    }
-  } on Exception catch (e) {
-    showDialog(
-        context: navigatorKey.currentContext!,
-        builder: (_) => ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.toString()));
+  } on WhatsappStickersException catch (error) {
+    await _showWhatsappError(error);
+  } on PlatformException catch (error) {
+    await _showWhatsappError(error);
+  } on Exception catch (error) {
+    await _showWhatsappError(error);
   }
 }
 
