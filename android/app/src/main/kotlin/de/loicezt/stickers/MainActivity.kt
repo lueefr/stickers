@@ -381,12 +381,17 @@ class MainActivity : FlutterActivity() {
 
                     eventScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
                     eventScope?.launch {
-                        overlayAndEncode.status.combine(overlayAndEncode.progress) { status, progress ->
+                        combine(
+                            overlayAndEncode.status,
+                            overlayAndEncode.progress,
+                            overlayAndEncode.error
+                        ) { status, progress, error ->
                             mapOf(
                                 "status" to status.name,
                                 "progress" to progress.progress,
                                 "currentFrame" to progress.currentFrame,
-                                "totalFrames" to progress.totalFrames
+                                "totalFrames" to progress.totalFrames,
+                                "error" to error
                             )
                         }.collect { update ->
                             events.success(update)
