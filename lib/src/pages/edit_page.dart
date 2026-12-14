@@ -714,13 +714,14 @@ else if (videoController != null)
   }
 
   Future<Uint8List> exportAnimatedSticker(Uint8List overlayPng, BuildContext context) async {
-    final overlayOption = ImageEditorOption()..outputFormat = const OutputFormat.webp_lossless();
-    final out = await ImageEditor.editImageAndGetFile(image: overlayPng, imageEditorOption: overlayOption);
     final service = OverlayAndEncodeService();
     // The cache directory can be wiped by the OS at any time without the app
     // restarting, so make sure it is there before writing into it.
     await ensureMediaCacheDir();
-    final output = File("$mediaCacheDir/exported_${DateTime.now().millisecondsSinceEpoch}.webp");
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final overlayFile = File("$mediaCacheDir/overlay_$stamp.png");
+    await overlayFile.writeAsBytes(overlayPng, flush: true);
+    final output = File("$mediaCacheDir/exported_$stamp.webp");
     Stopwatch sw = Stopwatch()..start();
     Uint8List? data;
     double quality = 60;
@@ -759,7 +760,7 @@ else if (videoController != null)
         late final Progress result;
         try {
           await service.start(
-              videoFile: _source.path, overlayFile: out.path, outputFile: output.path, config: config, fps: fps);
+              videoFile: _source.path, overlayFile: overlayFile.path, outputFile: output.path, config: config, fps: fps);
           result = await completion.future.timeout(const Duration(minutes: 3));
         } finally {
           await subscription.cancel();
