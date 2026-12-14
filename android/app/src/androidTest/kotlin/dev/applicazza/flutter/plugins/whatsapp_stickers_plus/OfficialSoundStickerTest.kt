@@ -214,7 +214,7 @@ class OfficialSoundStickerTest {
             val trayUri = Uri.Builder()
                 .scheme(ContentResolver.SCHEME_CONTENT)
                 .authority(authority)
-                .appendPath(StickerContentProvider.STICKERS_ASSET)
+                .appendPath("stickers_asset")
                 .appendPath(packId)
                 .appendPath(trayName!!)
                 .build()
