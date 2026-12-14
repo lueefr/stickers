@@ -795,7 +795,11 @@ else if (videoController != null)
         }
       }
       if (data == null) {
-        throw Exception(lastError == null\n            ? "The video could not be converted to a sticker"\n            : "The video could not be converted to a sticker: $lastError");
+        throw Exception(
+          lastError == null
+              ? "The video could not be converted to a sticker"
+              : "The video could not be converted to a sticker: $lastError",
+        );
       }
       if (data.lengthInBytes / 1024 > 500) {
         if (!context.mounted) throw Exception();
