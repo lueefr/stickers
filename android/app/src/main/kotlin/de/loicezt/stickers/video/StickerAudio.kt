@@ -123,7 +123,7 @@ internal object StickerAudio {
                 throw IllegalArgumentException("O M4A não contém uma faixa AAC válida.")
             }
             if (durationUs > MAX_DURATION_MS * 1000L) {
-                throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
+                throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
             }
             val durationMs = (durationUs + 999L) / 1000L
             requireDuration(durationMs)
