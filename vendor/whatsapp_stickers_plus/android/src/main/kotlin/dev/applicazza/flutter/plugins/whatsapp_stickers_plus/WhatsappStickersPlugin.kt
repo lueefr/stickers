@@ -215,7 +215,7 @@ public class WhatsappStickersPlugin : FlutterPlugin, MethodCallHandler, Activity
         authority: String?,
         identifier: String?,
         stickerPackName: String?
-    ): Intent? {
+    ): Intent {
         val intent = Intent()
         intent.action = "com.whatsapp.intent.action.ENABLE_STICKER_PACK"
         intent.putExtra(this.EXTRA_STICKER_PACK_ID, identifier)
