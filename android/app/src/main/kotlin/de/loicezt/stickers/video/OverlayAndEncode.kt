@@ -8,7 +8,6 @@ import android.media.MediaFormat
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +51,7 @@ class OverlayAndEncode {
     /**
      * Starts the video overlay and WebP encoding process.
      * @param videoFile The source video file.
-     * @param overlayFile The static WebP image to overlay.
+     * @param overlayFile The static PNG image to overlay.
      * @param outputFile The destination file for the animated WebP.
      * @param config Configuration for the WebP encoder.
      * @param maxFps The maximum frames per second for the output. If null, uses original FPS.
@@ -159,11 +158,12 @@ class OverlayAndEncode {
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                     inScaled = false
                 }
-                overlayBitmap = BitmapFactory.decodeFile(
+                val decodedOverlay = BitmapFactory.decodeFile(
                     overlayFile.absolutePath,
                     bitmapOptions
                 ) ?: throw IllegalStateException("Não foi possível decodificar a imagem PNG de sobreposição.")
-                if (overlayBitmap.width <= 0 || overlayBitmap.height <= 0) {
+                overlayBitmap = decodedOverlay
+                if (decodedOverlay.width <= 0 || decodedOverlay.height <= 0) {
                     throw IllegalStateException("A imagem de sobreposição possui dimensões inválidas.")
                 }
 
