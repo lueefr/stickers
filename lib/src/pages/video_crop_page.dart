@@ -250,7 +250,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          "Animated sticker audio",
+                          "Áudio da figurinha",
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         const SizedBox(height: 8),
@@ -259,12 +259,12 @@ class _VideoCropPageState extends State<VideoCropPage> {
                             ButtonSegment<bool>(
                               value: false,
                               icon: Icon(Icons.volume_off),
-                              label: Text("Without sound"),
+                              label: Text("Vídeo sem som"),
                             ),
                             ButtonSegment<bool>(
                               value: true,
                               icon: Icon(Icons.volume_up),
-                              label: Text("With sound"),
+                              label: Text("Vídeo com som"),
                             ),
                           ],
                           selected: {_includeVideoSound},
@@ -496,9 +496,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
             await showDialog<void>(
               context: context,
               builder: (context) => ErrorDialog(
-                title: "No audio track found",
+                title: "Nenhuma faixa de áudio encontrada",
                 message:
-                    "The selected video has no usable audio track. The animated sticker will still be created without sound. You can attach an audio file or another video in the editor.",
+                    "O vídeo selecionado não possui uma faixa de áudio compatível. A figurinha animada será criada sem som. Você ainda poderá anexar um arquivo de áudio ou outro vídeo no editor.",
               ),
             );
           }
@@ -509,9 +509,9 @@ class _VideoCropPageState extends State<VideoCropPage> {
             await showDialog<void>(
               context: context,
               builder: (context) => ErrorDialog(
-                title: "Could not extract video sound",
+                title: "Não foi possível extrair o áudio do vídeo",
                 message:
-                    "The animated sticker will still be created without sound. You can attach an audio file or another video in the editor.\n\n$error",
+                    "A figurinha animada será criada sem som. Você ainda poderá anexar um arquivo de áudio ou outro vídeo no editor.\n\n$error",
               ),
             );
           }
