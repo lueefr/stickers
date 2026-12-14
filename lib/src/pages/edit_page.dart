@@ -589,7 +589,7 @@ else if (videoController != null)
 
       final extension = inputPath.split('.').last.toLowerCase();
       final String soundPath;
-      if (extension == "opus" || extension == "m4a") {
+      if (extension == "m4a") {
         await StickerAudioService.validate(inputPath);
         soundPath = inputPath;
       } else {
@@ -688,9 +688,20 @@ else if (videoController != null)
       sourcePath = _source.path;
     } else {
       await ensureMediaCacheDir();
+      var previewSoundPath = soundPath;
+      if (!soundPath.toLowerCase().endsWith(".m4a")) {
+        previewSoundPath = await StickerAudioService.importAudioFile(
+              inputPath: soundPath,
+              outputPath:
+                  "$mediaCacheDir/preview_sound_${DateTime.now().millisecondsSinceEpoch}.m4a",
+            ) ??
+            (throw const FormatException(
+              "Não foi possível converter o áudio para a prévia.",
+            ));
+      }
       sourcePath = await StickerAudioService.mergeVideoAndSound(
         videoPath: _source.path,
-        soundPath: soundPath,
+        soundPath: previewSoundPath,
         outputPath:
             "$mediaCacheDir/preview_${DateTime.now().millisecondsSinceEpoch}.mp4",
       );
