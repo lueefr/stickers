@@ -37,6 +37,8 @@ class OverlayAndEncode {
 
     private val _progress = MutableStateFlow(ProgressState())
     val progress = _progress.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var encodeJob: Job? = null
@@ -70,6 +72,7 @@ class OverlayAndEncode {
         encodeJob = scope.launch {
             _status.value = State.RUNNING
             _progress.value = ProgressState()
+            _error.value = null
             try {
                 // MODIFIED: Pass maxFps to the encoding function
                 val webpData = doOverlayAndEncode(videoFile, overlayFile, config, maxFps)
@@ -84,6 +87,7 @@ class OverlayAndEncode {
                 _status.value = State.CANCELLED
                 Log.d(LOG_TAG, "Encoding was cancelled.")
             } catch (e: Exception) {
+                _error.value = e.message ?: e.javaClass.simpleName
                 _status.value = State.FAILED
                 Log.e(LOG_TAG, "Encoding failed with an exception.", e)
             } finally {
