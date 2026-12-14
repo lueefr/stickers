@@ -24,7 +24,7 @@ class StickerPack {
   StickerPack(this.title, this.author, this.id, this.stickers, this.imageDataVersion, this.animated,
       {this.trayIcon, this.publisherWebsite, this.licenseAgreementWebsite, this.privacyPolicyWebsite});
 
-  Future<void> sendToWhatsapp() async {
+  Future<void> sendToWhatsapp({bool includeSounds = true}) async {
     if (stickers.isEmpty) throw Exception("No stickers!");
 
     ImageEditorOption scale = ImageEditorOption();
@@ -62,12 +62,13 @@ class StickerPack {
     for (var sticker in stickers) {
       final soundSource = sticker.soundSource;
       final WhatsappStickerSound? sound;
-      if (soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
+      if (includeSounds && soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
         await StickerAudioService.validate(soundSource);
         sound = WhatsappStickerSound.fromFile(soundSource);
       } else {
-        // Keep cross-platform backups usable: iOS sends the sticker image and
-        // retains its sidecar locally, but omits sound until native support exists.
+        // A soundless retry omits audio only from the WhatsApp handoff. The
+        // original soundSource remains attached to the sticker in this app.
+        // iOS also keeps its sidecar locally until native sound support exists.
         sound = null;
       }
       stickerPack.addSticker(

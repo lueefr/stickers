@@ -28,35 +28,83 @@ String? authorValidator(String? value, BuildContext context) {
   return null;
 }
 
+bool shouldOfferWhatsappSoundlessRetry(PlatformException error, StickerPack pack) {
+  final hasSounds = pack.stickers.any((sticker) => sticker.soundSource != null);
+  final message = (error.message ?? "").toLowerCase();
+  return hasSounds && message.contains("handlestickpackpreviewresult/failed");
+}
+
+Future<void> _showWhatsappError(Object error, BuildContext context) async {
+  final dialogContext = navigatorKey.currentContext;
+  if (dialogContext == null) return;
+
+  final l10n = AppLocalizations.of(dialogContext)!;
+  final message = switch (error) {
+    WhatsappStickersException value => value.cause ?? value.runtimeType.toString(),
+    PlatformException value when value.message == "WhatsApp is not installed on target device!" =>
+      l10n.whatsappNotInstalled,
+    PlatformException value => value.message ?? "",
+    _ => error.toString(),
+  };
+
+  await showDialog<void>(
+    context: dialogContext,
+    builder: (_) => ErrorDialog(
+      title: l10n.couldnTAddStickerPack,
+      message: message,
+    ),
+  );
+}
+
 Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext context) async {
   try {
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {
   } on WhatsappStickersException catch (e) {
-    showDialog(
-      context: navigatorKey.currentContext!,
-      builder: (_) => ErrorDialog(
-        title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-        message: e.cause ?? e.runtimeType.toString(),
-      ),
-    );
+    await _showWhatsappError(e, context);
   } on PlatformException catch (e) {
-    if (e.message == "WhatsApp is not installed on target device!") {
-      showDialog(
-          context: navigatorKey.currentContext!,
-          builder: (_) => ErrorDialog(
-              title: AppLocalizations.of(context)!.couldnTAddStickerPack,
-              message: AppLocalizations.of(context)!.whatsappNotInstalled));
-    } else {
-      showDialog(
-          context: navigatorKey.currentContext!,
-          builder: (_) =>
-              ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.message ?? ""));
+    if (shouldOfferWhatsappSoundlessRetry(e, pack)) {
+      final dialogContext = navigatorKey.currentContext;
+      if (dialogContext == null) return;
+      final retryWithoutSounds = await showDialog<bool>(
+        context: dialogContext,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text("Tentar adicionar sem áudio?"),
+          content: const Text(
+            "O WhatsApp recusou o pacote com áudio. Algumas versões do WhatsApp Business podem apresentar esse problema. "
+            "Deseja tentar novamente sem enviar os áudios? Eles continuarão salvos nas figurinhas dentro deste aplicativo.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text("Cancelar"),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text("Tentar sem áudio"),
+            ),
+          ],
+        ),
+      );
+
+      if (retryWithoutSounds != true) return;
+
+      try {
+        await pack.sendToWhatsapp(includeSounds: false);
+      } on WhatsappStickersAlreadyAddedException catch (_) {
+      } on WhatsappStickersException catch (retryError) {
+        await _showWhatsappError(retryError, context);
+      } on PlatformException catch (retryError) {
+        await _showWhatsappError(retryError, context);
+      } on Exception catch (retryError) {
+        await _showWhatsappError(retryError, context);
+      }
+      return;
     }
+
+    await _showWhatsappError(e, context);
   } on Exception catch (e) {
-    showDialog(
-        context: navigatorKey.currentContext!,
-        builder: (_) => ErrorDialog(title: AppLocalizations.of(context)!.couldnTAddStickerPack, message: e.toString()));
+    await _showWhatsappError(e, context);
   }
 }
 
