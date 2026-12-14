@@ -199,11 +199,12 @@ internal object StickerAudio {
             val audioFormat = audioExtractor.getTrackFormat(audioTrack)
             // A longer imported sound must not extend the preview beyond the
             // animation: the player loops the two tracks as one clip.
-            val videoDurationUs = if (videoFormat.containsKey(MediaFormat.KEY_DURATION)) {
+            val declaredVideoDurationUs = if (videoFormat.containsKey(MediaFormat.KEY_DURATION)) {
                 videoFormat.getLong(MediaFormat.KEY_DURATION)
             } else {
-                Long.MAX_VALUE
+                0L
             }
+            val videoDurationUs = declaredVideoDurationUs.takeIf { it > 0L } ?: Long.MAX_VALUE
             videoExtractor.selectTrack(videoTrack)
             audioExtractor.selectTrack(audioTrack)
             videoExtractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
