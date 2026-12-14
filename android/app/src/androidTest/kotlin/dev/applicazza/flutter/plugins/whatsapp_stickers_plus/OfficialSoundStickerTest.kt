@@ -1,10 +1,14 @@
 package dev.applicazza.flutter.plugins.whatsapp_stickers_plus
 
+import android.content.ContentResolver
+import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import de.loicezt.stickers.audio.AudioEngine
 import de.loicezt.stickers.video.StickerAudio
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -72,6 +76,8 @@ class OfficialSoundStickerTest {
         val tray = File(context.cacheDir, "provider_tray.png")
         val stickerImage = File(context.cacheDir, "provider_sticker.webp")
         val packId = "sound_provider_test_${System.currentTimeMillis()}"
+        val configFile = File(ConfigFileManager.getConfigFilePath(context))
+        val previousConfig = if (configFile.isFile) configFile.readBytes() else null
 
         instrumentation.context.assets.open("official_sound_test.webm").use { source ->
             input.outputStream().use { output -> source.copyTo(output) }
@@ -102,33 +108,41 @@ class OfficialSoundStickerTest {
             )
             StickerAudio.validate(soundFile!!)
 
-            val pack = StickerPack(
-                packId,
-                "Provider sound test",
-                "Stickers test",
-                ConfigFileManager.getFileName("file://${tray.absolutePath}"),
-                "test@example.com",
-                null,
-                null,
-                null,
-                "1",
-                false,
-                false
-            )
-            pack.setStickers(
-                listOf(
-                    Sticker(
-                        ConfigFileManager.getFileName("file://${stickerImage.absolutePath}"),
-                        listOf("🔊"),
-                        "Audio test sticker",
-                        ConfigFileManager.getFileName("file://${soundFile.absolutePath}")
-                    )
-                )
-            )
-            ConfigFileManager.addNewPack(context, pack)
+            fun fileToken(file: File): String = file.absolutePath.replace("/", "mzn_fd_")
 
+            val sticker = JSONObject()
+                .put("image_file", fileToken(stickerImage))
+                .put("sound_file", fileToken(soundFile!!))
+                .put("accessibility_text", "Audio test sticker")
+                .put("emojis", JSONArray().put("🔊"))
+            val pack = JSONObject()
+                .put("identifier", packId)
+                .put("name", "Provider sound test")
+                .put("publisher", "Stickers test")
+                .put("tray_image_file", fileToken(tray))
+                .put("image_data_version", "1")
+                .put("avoid_cache", false)
+                .put("animated_sticker_pack", false)
+                .put("publisher_email", "test@example.com")
+                .put("publisher_website", "")
+                .put("privacy_policy_website", "")
+                .put("license_agreement_website", "")
+                .put("stickers", JSONArray().put(sticker))
+            val config = JSONObject()
+                .put("android_play_store_link", "")
+                .put("ios_app_store_link", "")
+                .put("sticker_packs", JSONArray().put(pack))
+            configFile.parentFile?.mkdirs()
+            configFile.writeText(config.toString())
+
+            val authority = WhatsappStickersPlugin.getContentProviderAuthority(context)
+            val metadataUri = Uri.Builder()
+                .scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(authority)
+                .appendPath(StickerContentProvider.METADATA)
+                .build()
             val metadataCursor = context.contentResolver.query(
-                WhatsappStickersPlugin.getContentProviderAuthorityURI(context),
+                metadataUri,
                 null,
                 null,
                 null,
@@ -151,8 +165,14 @@ class OfficialSoundStickerTest {
             }
             assertEquals("tray.png", trayName)
 
+            val stickerListUri = Uri.Builder()
+                .scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(authority)
+                .appendPath(StickerContentProvider.STICKERS)
+                .appendPath(packId)
+                .build()
             val stickerCursor = context.contentResolver.query(
-                StickerPackLoader.getStickerListUri(context, packId),
+                stickerListUri,
                 null,
                 null,
                 null,
@@ -179,25 +199,41 @@ class OfficialSoundStickerTest {
             val expectedSoundName = "0_sound.$officialExtension"
             assertEquals(expectedSoundName, soundName)
 
-            val soundUri = StickerPackLoader.getStickerAssetUri(context, packId, soundName!!)
+            val soundUri = Uri.Builder()
+                .scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(authority)
+                .appendPath(StickerContentProvider.STICKERS_ASSET)
+                .appendPath(packId)
+                .appendPath(soundName!!)
+                .build()
             val expectedMime = if (officialExtension == "opus") "audio/ogg" else "audio/mp4"
             assertEquals(expectedMime, context.contentResolver.getType(soundUri))
             val servedSound = context.contentResolver.openInputStream(soundUri).use { it!!.readBytes() }
             assertArrayEquals(soundFile!!.readBytes(), servedSound)
 
-            val trayUri = StickerPackLoader.getStickerAssetUri(context, packId, trayName!!)
+            val trayUri = Uri.Builder()
+                .scheme(ContentResolver.SCHEME_CONTENT)
+                .authority(authority)
+                .appendPath(StickerContentProvider.STICKERS_ASSET)
+                .appendPath(packId)
+                .appendPath(trayName!!)
+                .build()
             assertEquals("image/png", context.contentResolver.getType(trayUri))
             val servedTray = context.contentResolver.openInputStream(trayUri).use { it!!.readBytes() }
             assertArrayEquals(tray.readBytes(), servedTray)
         } finally {
-            runCatching { ConfigFileManager.removePack(context, packId) }
+            if (previousConfig != null) {
+                configFile.writeBytes(previousConfig)
+            } else {
+                configFile.delete()
+            }
             input.delete()
             tray.delete()
             stickerImage.delete()
             soundFile?.delete()
+            File("${outputBase.absolutePath}.opus").delete()
             File("${outputBase.absolutePath}.ogg").delete()
             File("${outputBase.absolutePath}.m4a").delete()
         }
     }
-
 }
