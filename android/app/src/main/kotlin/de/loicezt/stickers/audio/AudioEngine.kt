@@ -811,7 +811,11 @@ object AudioEngine {
 
             val startUs = max(0L, startMs * 1000L)
             val endUs = max(startUs, endMs * 1000L)
-            extractor.seekTo(max(0L, startUs - 500_000L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            // Do not seek at the beginning of a stream. Some WebM/Opus extractors
+            // return an end position for SEEK_TO_PREVIOUS_SYNC at timestamp zero.
+            if (startUs > 0L) {
+                extractor.seekTo(max(0L, startUs - 500_000L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
 
             var currentSampleRate = if (inputFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                 inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
@@ -975,9 +979,13 @@ object AudioEngine {
             val startUs = max(0L, startMs * 1000L)
             val endUs = max(startUs, endMs * 1000L)
 
-            // Seek slightly earlier so codecs (like MP3/AAC/Opus) warm up before startUs
-            val seekUs = max(0L, startUs - 500_000L)
-            extractor.seekTo(seekUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            // Do not seek at the beginning of a stream. WebM/Opus may return
+            // an end position for SEEK_TO_PREVIOUS_SYNC at timestamp zero.
+            if (startUs > 0L) {
+                // Seek slightly earlier so codecs (like MP3/AAC/Opus) warm up before startUs
+                val seekUs = max(0L, startUs - 500_000L)
+                extractor.seekTo(seekUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
 
             var currentSampleRate = if (inputFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                 inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
