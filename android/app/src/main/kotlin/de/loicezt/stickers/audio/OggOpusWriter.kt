@@ -1,92 +1,25 @@
 package de.loicezt.stickers.audio
 
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Pure-Kotlin RFC 3533 + RFC 7845 Ogg/Opus container writer ported directly from
- * `WA-audio-stickers/extension/src/convert.js` (`oggCrc`, `oggPage`, `buildOggOpus`).
+ * Builds an Ogg container for 48 kHz Opus packets using the public Ogg and
+ * Opus container specifications (RFC 3533 and RFC 7845).
  *
- * Bypasses Android's inconsistent `MediaMuxer(MUXER_OUTPUT_OGG)` so generated `.ogg`
- * tracks always carry clean `OpusHead` + `OpusTags` headers, accurate pre-skip &
- * granule positions, and standard 20 ms Opus framing compatible with WhatsApp.
+ * AudioEngine supplies consecutive 20 ms packets. The last page's granule
+ * position trims encoder padding so the visible duration matches the PCM
+ * input exactly after the decoder applies Opus pre-skip.
  */
 object OggOpusWriter {
+    private const val PAGE_HEADER_SIZE = 27
+    private const val MAX_PAGE_SEGMENTS = 255
+    private const val MAX_PAGE_PAYLOAD = MAX_PAGE_SEGMENTS * 255
+    private const val OPUS_FRAME_SAMPLES = 960
+    private const val OGG_CRC_POLYNOMIAL = 0x04C11DB7
 
-    private const val VENDOR_NAME = "StickersApp"
+    private val vendorName = "StickersApp".toByteArray(Charsets.UTF_8)
 
-    private val CRC_TABLE: IntArray = IntArray(256) { i ->
-        var r = i shl 24
-        for (j in 0 until 8) {
-            r = if ((r and 0x80000000.toInt()) != 0) {
-                (r shl 1) xor 0x04C11DB7
-            } else {
-                r shl 1
-            }
-        }
-        r
-    }
-
-    fun oggCrc(bytes: ByteArray): Int {
-        var c = 0
-        for (b in bytes) {
-            c = (c shl 8) xor CRC_TABLE[((c ushr 24) xor (b.toInt() and 0xFF)) and 0xFF]
-        }
-        return c
-    }
-
-    fun oggPage(
-        headerType: Int,
-        granule: Long,
-        serial: Int,
-        seq: Int,
-        packets: List<ByteArray>
-    ): ByteArray {
-        val lacing = ArrayList<Int>(packets.size + 4)
-        var dataLen = 0
-        for (p in packets) {
-            dataLen += p.size
-            var rem = p.size
-            while (rem >= 255) {
-                lacing.add(255)
-                rem -= 255
-            }
-            lacing.add(rem)
-        }
-        require(lacing.size <= 255) { "Ogg page lacing exceeded 255 segments (${lacing.size})" }
-
-        val page = ByteArray(27 + lacing.size + dataLen)
-        val bb = ByteBuffer.wrap(page).order(ByteOrder.LITTLE_ENDIAN)
-        page[0] = 'O'.code.toByte()
-        page[1] = 'g'.code.toByte()
-        page[2] = 'g'.code.toByte()
-        page[3] = 'S'.code.toByte()
-        page[4] = 0 // capture version
-        page[5] = headerType.toByte()
-        bb.putLong(6, granule)
-        bb.putInt(14, serial)
-        bb.putInt(18, seq)
-        bb.putInt(22, 0) // CRC placeholder
-        page[26] = lacing.size.toByte()
-        for (i in lacing.indices) {
-            page[27 + i] = lacing[i].toByte()
-        }
-        var offset = 27 + lacing.size
-        for (p in packets) {
-            System.arraycopy(p, 0, page, offset, p.size)
-            offset += p.size
-        }
-        bb.putInt(22, oggCrc(page))
-        return page
-    }
-
-    /**
-     * Wraps raw 20 ms Opus [packets] (960 samples/channel at 48 kHz) into a standard
-     * RFC 7845 Ogg/Opus byte array.
-     */
     fun buildOggOpus(
         packets: List<ByteArray>,
         preSkip: Int = 312,
@@ -94,72 +27,218 @@ object OggOpusWriter {
         channels: Int = 1,
         sampleRate: Int = 48_000
     ): ByteArray {
-        require(packets.isNotEmpty()) { "Opus stream requires at least one packet" }
-        val serial = Random.nextInt()
+        require(packets.isNotEmpty()) { "An Opus stream must contain audio packets." }
+        require(channels in 1..2) { "The Opus mapping family used here supports mono or stereo." }
+        require(sampleRate > 0) { "The original sample rate must be positive." }
+        require(totalSamples > 0) { "The PCM stream must contain samples." }
 
-        val head = ByteArray(19)
-        "OpusHead".toByteArray(Charsets.US_ASCII).copyInto(head, 0)
-        head[8] = 1 // RFC 7845 version 1
-        head[9] = channels.toByte()
-        ByteBuffer.wrap(head, 10, 2).order(ByteOrder.LITTLE_ENDIAN).putShort(preSkip.coerceIn(0, 65535).toShort())
-        ByteBuffer.wrap(head, 12, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(sampleRate)
-        // output gain (offset 16..17) = 0, channel mapping family (offset 18) = 0
-
-        val vendorBytes = VENDOR_NAME.toByteArray(Charsets.UTF_8)
-        val tags = ByteArray(8 + 4 + vendorBytes.size + 4)
-        "OpusTags".toByteArray(Charsets.US_ASCII).copyInto(tags, 0)
-        ByteBuffer.wrap(tags, 8, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(vendorBytes.size)
-        vendorBytes.copyInto(tags, 12)
-        // user comment list length = 0
-
-        val out = ByteArrayOutputStream(packets.sumOf { it.size + 4 } + 256)
-        out.write(oggPage(0x02, 0L, serial, 0, listOf(head)))
-        out.write(oggPage(0x00, 0L, serial, 1, listOf(tags)))
-
-        val safePreSkip = preSkip.coerceAtLeast(0).toLong()
-        val finalGranule = safePreSkip + totalSamples.coerceAtLeast(1).toLong()
-        var seq = 2
-        var idx = 0
-        var emittedPackets = 0
-
-        while (idx < packets.size) {
-            val pagePackets = ArrayList<ByteArray>(50)
-            var segCount = 0
-            while (idx < packets.size && pagePackets.size < 50) {
-                val p = packets[idx]
-                val neededSegs = (p.size / 255) + 1
-                if (segCount + neededSegs > 255 && pagePackets.isNotEmpty()) break
-                pagePackets.add(p)
-                segCount += neededSegs
-                idx++
-            }
-            emittedPackets += pagePackets.size
-            val isLast = (idx >= packets.size)
-            val granule = if (isLast) {
-                finalGranule
-            } else {
-                min(finalGranule, safePreSkip + emittedPackets.toLong() * 960L)
-            }
-            out.write(oggPage(if (isLast) 0x04 else 0x00, granule, serial, seq++, pagePackets))
+        val packetCount = packets.size.toLong()
+        val decodedSamples = packetCount * OPUS_FRAME_SAMPLES
+        val minSamples = (packetCount - 1L) * OPUS_FRAME_SAMPLES
+        require(totalSamples.toLong() in minSamples..decodedSamples) {
+            "The final Opus packet cannot represent the requested PCM duration."
         }
 
-        return out.toByteArray()
+        val safePreSkip = preSkip.coerceIn(0, 65_535).toLong()
+        val finalGranule = safePreSkip + totalSamples.toLong()
+        val serial = Random.nextInt()
+        val output = ByteArrayOutputStream(packets.sumOf { it.size + 8 } + 256)
+
+        appendPage(
+            output = output,
+            headerType = 0x02,
+            granulePosition = 0L,
+            serial = serial,
+            sequence = 0,
+            packets = listOf(createIdentificationHeader(safePreSkip.toInt(), channels, sampleRate))
+        )
+        appendPage(
+            output = output,
+            headerType = 0x00,
+            granulePosition = 0L,
+            serial = serial,
+            sequence = 1,
+            packets = listOf(createCommentHeader())
+        )
+
+        var packetIndex = 0
+        var completedPackets = 0L
+        var sequence = 2
+
+        while (packetIndex < packets.size) {
+            val pagePackets = ArrayList<ByteArray>()
+            var pageSegments = 0
+            var pagePayloadBytes = 0
+
+            while (packetIndex < packets.size) {
+                val packet = packets[packetIndex]
+                require(packet.isNotEmpty() && packet.size <= MAX_PAGE_PAYLOAD) {
+                    "An Opus packet is empty or too large for one Ogg page."
+                }
+
+                val packetSegments = packet.size / 255 + 1
+                if (pagePackets.isNotEmpty() &&
+                    (pageSegments + packetSegments > MAX_PAGE_SEGMENTS ||
+                        pagePayloadBytes + packet.size > MAX_PAGE_PAYLOAD)
+                ) {
+                    break
+                }
+                require(packetSegments <= MAX_PAGE_SEGMENTS) {
+                    "An Opus packet exceeds the Ogg page segment limit."
+                }
+
+                pagePackets.add(packet)
+                pageSegments += packetSegments
+                pagePayloadBytes += packet.size
+                packetIndex++
+            }
+
+            completedPackets += pagePackets.size.toLong()
+            val isLastPage = packetIndex == packets.size
+            val granulePosition = if (isLastPage) {
+                finalGranule
+            } else {
+                safePreSkip + completedPackets * OPUS_FRAME_SAMPLES
+            }
+
+            appendPage(
+                output = output,
+                headerType = if (isLastPage) 0x04 else 0x00,
+                granulePosition = granulePosition,
+                serial = serial,
+                sequence = sequence++,
+                packets = pagePackets
+            )
+        }
+
+        return output.toByteArray()
+    }
+
+    private fun createIdentificationHeader(preSkip: Int, channels: Int, sampleRate: Int): ByteArray {
+        return ByteArray(19).also { header ->
+            "OpusHead".toByteArray(Charsets.US_ASCII).copyInto(header, 0)
+            header[8] = 1
+            header[9] = channels.toByte()
+            writeUnsignedShortLittleEndian(header, 10, preSkip)
+            writeUnsignedIntLittleEndian(header, 12, sampleRate)
+            // Output gain and channel mapping family are zero for mono/stereo.
+        }
+    }
+
+    private fun createCommentHeader(): ByteArray {
+        return ByteArray(8 + 4 + vendorName.size + 4).also { header ->
+            "OpusTags".toByteArray(Charsets.US_ASCII).copyInto(header, 0)
+            writeUnsignedIntLittleEndian(header, 8, vendorName.size)
+            vendorName.copyInto(header, 12)
+            writeUnsignedIntLittleEndian(header, 12 + vendorName.size, 0)
+        }
+    }
+
+    private fun appendPage(
+        output: ByteArrayOutputStream,
+        headerType: Int,
+        granulePosition: Long,
+        serial: Int,
+        sequence: Int,
+        packets: List<ByteArray>
+    ) {
+        val lacingValues = ArrayList<Int>()
+        var payloadSize = 0
+
+        for (packet in packets) {
+            payloadSize += packet.size
+            var remaining = packet.size
+            while (remaining >= 255) {
+                lacingValues.add(255)
+                remaining -= 255
+            }
+            lacingValues.add(remaining)
+        }
+
+        require(lacingValues.size <= MAX_PAGE_SEGMENTS)
+        require(payloadSize <= MAX_PAGE_PAYLOAD)
+
+        val page = ByteArray(PAGE_HEADER_SIZE + lacingValues.size + payloadSize)
+        page[0] = 'O'.code.toByte()
+        page[1] = 'g'.code.toByte()
+        page[2] = 'g'.code.toByte()
+        page[3] = 'S'.code.toByte()
+        page[4] = 0
+        page[5] = headerType.toByte()
+        writeLongLittleEndian(page, 6, granulePosition)
+        writeUnsignedIntLittleEndian(page, 14, serial)
+        writeUnsignedIntLittleEndian(page, 18, sequence)
+        writeUnsignedIntLittleEndian(page, 22, 0)
+        page[26] = lacingValues.size.toByte()
+
+        for (index in lacingValues.indices) {
+            page[PAGE_HEADER_SIZE + index] = lacingValues[index].toByte()
+        }
+
+        var payloadOffset = PAGE_HEADER_SIZE + lacingValues.size
+        for (packet in packets) {
+            packet.copyInto(page, payloadOffset)
+            payloadOffset += packet.size
+        }
+
+        writeUnsignedIntLittleEndian(page, 22, calculatePageChecksum(page))
+        output.write(page)
+    }
+
+    private fun calculatePageChecksum(page: ByteArray): Int {
+        var checksum = 0
+        for (value in page) {
+            checksum = checksum xor ((value.toInt() and 0xff) shl 24)
+            repeat(8) {
+                checksum = if ((checksum and Int.MIN_VALUE) != 0) {
+                    (checksum shl 1) xor OGG_CRC_POLYNOMIAL
+                } else {
+                    checksum shl 1
+                }
+            }
+        }
+        return checksum
+    }
+
+    private fun writeUnsignedShortLittleEndian(destination: ByteArray, offset: Int, value: Int) {
+        destination[offset] = value.toByte()
+        destination[offset + 1] = (value ushr 8).toByte()
+    }
+
+    private fun writeUnsignedIntLittleEndian(destination: ByteArray, offset: Int, value: Int) {
+        for (index in 0 until 4) {
+            destination[offset + index] = (value ushr (index * 8)).toByte()
+        }
+    }
+
+    private fun writeLongLittleEndian(destination: ByteArray, offset: Int, value: Long) {
+        for (index in 0 until 8) {
+            destination[offset + index] = (value ushr (index * 8)).toByte()
+        }
     }
 
     /**
-     * Checks whether [bytes] was already encoded by our clean RFC 7845 writer
-     * (starts with `"OggS"`, contains `"OpusHead"` in page 0 and `"StickersApp"` in page 1).
+     * Identifies streams generated by this app so an already-compliant Ogg
+     * file can be retained without encoding it again.
      */
     fun isCleanStickersAppOgg(bytes: ByteArray): Boolean {
-        if (bytes.size < 96) return false
-        if (bytes[0] != 'O'.code.toByte() ||
-            bytes[1] != 'g'.code.toByte() ||
-            bytes[2] != 'g'.code.toByte() ||
-            bytes[3] != 'S'.code.toByte()
-        ) {
-            return false
+        if (bytes.size < 96 || !containsAscii(bytes, "OggS")) return false
+        return containsAscii(bytes, "OpusHead") && containsAscii(bytes, "StickersApp")
+    }
+
+    private fun containsAscii(bytes: ByteArray, text: String): Boolean {
+        val needle = text.toByteArray(Charsets.US_ASCII)
+        if (needle.size > bytes.size) return false
+        for (start in 0..(bytes.size - needle.size)) {
+            var matches = true
+            for (index in needle.indices) {
+                if (bytes[start + index] != needle[index]) {
+                    matches = false
+                    break
+                }
+            }
+            if (matches) return true
         }
-        val headerWindow = String(bytes, 0, min(bytes.size, 256), Charsets.ISO_8859_1)
-        return headerWindow.contains("OpusHead") && headerWindow.contains(VENDOR_NAME)
+        return false
     }
 }

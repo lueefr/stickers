@@ -305,7 +305,7 @@ object AudioEngine {
         val probe = probeAudio(inputFile)
         val actualChannels = if (stereo && probe.channels >= 2) 2 else 1
 
-        // Adaptive bitrate plan matching WA-audio-stickers (keeps audio <= 1 MB)
+        // Keep the encoded sound comfortably below WhatsApp's 1 MB ceiling.
         val minBr = if (actualChannels == 2) 24_000 else 12_000
         val maxBr = if (actualChannels == 2) 64_000 else max(32_000, bitrateKbps * 1000)
         val plannedBitrateBps = ((0.9 * 1_000_000.0 * 8.0) / durSec).toInt().coerceIn(minBr, maxBr)
