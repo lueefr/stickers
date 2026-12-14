@@ -168,6 +168,7 @@ public class StickerContentProvider extends ContentProvider {
                         + STICKERS;
             case STICKERS_ASSET_CODE:
                 final String assetName = uri.getLastPathSegment();
+                if (assetName != null && assetName.startsWith("tray.")) return "image/png";
                 if (assetName != null && assetName.endsWith(".opus")) return "audio/ogg";
                 if (assetName != null && assetName.endsWith(".m4a")) return "audio/mp4";
                 return "image/webp";
