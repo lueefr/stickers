@@ -31,6 +31,7 @@ class OverlayAndEncodeService {
         progress: (data['progress'] as num?)?.toDouble() ?? 0.0,
         currentFrame: data['currentFrame'] as int? ?? 0,
         totalFrames: data['totalFrames'] as int? ?? 0,
+        error: data['error'] as String?,
       );
       if (!_progressController.isClosed) _progressController.add(progress);
     }
