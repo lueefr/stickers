@@ -446,7 +446,7 @@ else if (videoController != null)
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text("Sticker sound"),
+                          const Text("Som da figurinha"),
                           Text(
                             _soundPath == null
                                 ? "No sound attached"
@@ -460,12 +460,12 @@ else if (videoController != null)
                     ),
                     if (_soundPath != null)
                       IconButton(
-                        tooltip: _soundPlaying ? "Stop preview" : "Play preview",
+                        tooltip: _soundPlaying ? "Parar prévia" : "Reproduzir prévia",
                         onPressed: _exporting ? null : _toggleSoundPreview,
                         icon: Icon(_soundPlaying ? Icons.stop : Icons.play_arrow),
                       ),
                     IconButton(
-                      tooltip: _soundPath == null ? "Add audio" : "Replace audio",
+                      tooltip: _soundPath == null ? "Adicionar áudio ou vídeo" : "Substituir áudio ou vídeo",
                       onPressed: _exporting ? null : _pickSound,
                       icon: const Icon(Icons.audio_file),
                     ),
@@ -588,7 +588,7 @@ else if (videoController != null)
               outputPath: outputPath,
             ) ??
             (throw const FormatException(
-              "No audio track was found in the selected file.",
+              "Nenhuma faixa de áudio compatível foi encontrada no arquivo selecionado.",
             ));
       }
 
@@ -606,7 +606,7 @@ else if (videoController != null)
       await showDialog<void>(
         context: context,
         builder: (context) => ErrorDialog(
-          title: "Invalid sticker sound",
+          title: "Áudio da figurinha inválido",
           message: error.toString(),
         ),
       );
@@ -630,7 +630,7 @@ else if (videoController != null)
       await showDialog<void>(
         context: context,
         builder: (context) => ErrorDialog(
-          title: "Audio preview failed",
+          title: "Falha ao reproduzir áudio",
           message: error.toString(),
         ),
       );
