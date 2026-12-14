@@ -24,6 +24,30 @@ void main() {
     expect(duration, const Duration(milliseconds: 4200));
   });
 
+  test('imports audio and video sources using the ten-second sticker window', () async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'extractVideoSound') return '/tmp/imported.m4a';
+      if (call.method == 'validate') return 9900;
+      return null;
+    });
+
+    final output = await StickerAudioService.importAudioFile(
+      inputPath: '/tmp/source.mp3',
+      outputPath: '/tmp/imported.m4a',
+    );
+
+    expect(output, '/tmp/imported.m4a');
+    expect(calls.map((call) => call.method), ['extractVideoSound', 'validate']);
+    final arguments = calls.first.arguments as Map;
+    expect(arguments['inputPath'], '/tmp/source.mp3');
+    expect(arguments['outputPath'], '/tmp/imported.m4a');
+    expect(arguments['startTimeUs'], 0);
+    expect(arguments['endTimeUs'], 10000000);
+  });
+
   test('video sound extraction uses the same selected trim window', () async {
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
