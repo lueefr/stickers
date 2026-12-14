@@ -16,15 +16,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal object StickerAudio {
-    private const val MAX_BYTES = 1_000_000L
-    private const val MAX_DURATION_MS = 10_000L
+    private const val MAX_BYTES = 25_000_000L
+    private const val MAX_DURATION_MS = 60_000L
     private const val OPUS_SAMPLE_RATE = 48_000L
     private const val MAX_SAMPLE_BUFFER_BYTES = 256 * 1024
     private const val MAX_PCM_BYTES = 12 * 1024 * 1024
 
     fun validate(file: File): Long {
         if (!file.isFile || file.length() <= 0L || file.length() > MAX_BYTES) {
-            throw IllegalArgumentException("O áudio deve ter entre 1 byte e 1.000.000 bytes.")
+            throw IllegalArgumentException("O arquivo de áudio deve ter entre 1 byte e 25 MB.")
         }
         return when (file.extension.lowercase()) {
             "opus" -> validateOpus(file)
@@ -83,7 +83,7 @@ internal object StickerAudio {
         }
         val durationSamples = lastGranule - preSkip
         if (durationSamples > OPUS_SAMPLE_RATE * MAX_DURATION_MS / 1000L) {
-            throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
+            throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
         }
         val durationMs = (durationSamples * 1000L + OPUS_SAMPLE_RATE - 1L) / OPUS_SAMPLE_RATE
         requireDuration(durationMs)
@@ -123,7 +123,7 @@ internal object StickerAudio {
                 throw IllegalArgumentException("O M4A não contém uma faixa AAC válida.")
             }
             if (durationUs > MAX_DURATION_MS * 1000L) {
-                throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
+                throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
             }
             val durationMs = (durationUs + 999L) / 1000L
             requireDuration(durationMs)
@@ -852,7 +852,7 @@ internal object StickerAudio {
 
     private fun requireDuration(durationMs: Long) {
         if (durationMs <= 0L || durationMs > MAX_DURATION_MS) {
-            throw IllegalArgumentException("O áudio deve ter no máximo 10 segundos.")
+            throw IllegalArgumentException("O áudio deve ter no máximo 60 segundos.")
         }
     }
 

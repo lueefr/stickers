@@ -63,7 +63,14 @@ class StickerPack {
       final soundSource = sticker.soundSource;
       final WhatsappStickerSound? sound;
       if (includeSounds && soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
-        await StickerAudioService.validate(soundSource);
+        final duration = await StickerAudioService.validate(soundSource);
+        final size = await File(soundSource).length();
+        if (duration > const Duration(seconds: 10) || size > 1_000_000) {
+          throw const FormatException(
+            "O pack oficial aceita áudio de até 10 segundos e 1 MB por figurinha. "
+            "Use Enviar com áudio (experimental) para enviar até 60 segundos.",
+          );
+        }
         sound = WhatsappStickerSound.fromFile(soundSource);
       } else {
         // A soundless retry omits audio only from the WhatsApp handoff. The

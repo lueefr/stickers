@@ -52,10 +52,12 @@ target_compile_options(webp-static PRIVATE
 
 add_library(${CMAKE_PROJECT_NAME} SHARED
         libwebp_connector.cpp
-        animated_webp_transform.cpp)
+        animated_webp_transform.cpp
+        wa_native_jni.cpp)
 target_link_libraries(${CMAKE_PROJECT_NAME}
         webp-static
         android
+        dl
         log)
 
 # Hide the static codec API from the shared object's dynamic symbol table.
