@@ -424,6 +424,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
 
     if (state == nullptr || state->anim_encoder == nullptr) {
         LOGE("Cannot add frame. Encoder not initialized.");
+        throwJavaException(env, "Animated WebP encoder is not initialized.");
         return;
     }
 
@@ -439,6 +440,7 @@ Java_de_loicezt_stickers_video_LibWebP_nativeAddFrame(
     WebPPicture pic;
     if (!WebPPictureInit(&pic)) {
         LOGE("Failed to init WebPPicture");
+        throwJavaException(env, "Could not initialize a WebP frame.");
         return;
     }
     pic.width = state->frame_width;
