@@ -288,6 +288,34 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "mergeVideoAndSound" -> {
+                    val videoPath = call.argument<String>("videoPath")
+                    val soundPath = call.argument<String>("soundPath")
+                    val outputPath = call.argument<String>("outputPath")
+                    if (videoPath.isNullOrBlank() || soundPath.isNullOrBlank() ||
+                        outputPath.isNullOrBlank()
+                    ) {
+                        result.error("INVALID_ARGUMENTS", "Faltam os caminhos do vídeo, áudio ou saída.", null)
+                        return@setMethodCallHandler
+                    }
+                    scope.launch(Dispatchers.IO) {
+                        try {
+                            val output = StickerAudio.mergeVideoAndSound(
+                                File(videoPath),
+                                File(soundPath),
+                                File(outputPath)
+                            )
+                            withContext(Dispatchers.Main) {
+                                result.success(output.absolutePath)
+                            }
+                        } catch (error: Exception) {
+                            withContext(Dispatchers.Main) {
+                                result.error("PREVIEW_MUX_FAILED", error.message, null)
+                            }
+                        }
+                    }
+                }
+
                 "play" -> {
                     val path = call.argument<String>("path")
                     if (path.isNullOrBlank() || !File(path).isFile) {
