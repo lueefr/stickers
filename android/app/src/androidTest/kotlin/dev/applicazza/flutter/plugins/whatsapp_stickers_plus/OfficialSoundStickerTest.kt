@@ -168,7 +168,7 @@ class OfficialSoundStickerTest {
             val stickerListUri = Uri.Builder()
                 .scheme(ContentResolver.SCHEME_CONTENT)
                 .authority(authority)
-                .appendPath(StickerContentProvider.STICKERS)
+                .appendPath("stickers")
                 .appendPath(packId)
                 .build()
             val stickerCursor = context.contentResolver.query(
@@ -202,7 +202,7 @@ class OfficialSoundStickerTest {
             val soundUri = Uri.Builder()
                 .scheme(ContentResolver.SCHEME_CONTENT)
                 .authority(authority)
-                .appendPath(StickerContentProvider.STICKERS_ASSET)
+                .appendPath("stickers_asset")
                 .appendPath(packId)
                 .appendPath(soundName!!)
                 .build()
