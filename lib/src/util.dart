@@ -28,12 +28,6 @@ String? authorValidator(String? value, BuildContext context) {
   return null;
 }
 
-bool shouldOfferWhatsappSoundlessRetry(PlatformException error, StickerPack pack) {
-  final hasSounds = pack.stickers.any((sticker) => sticker.soundSource != null);
-  final message = (error.message ?? "").toLowerCase();
-  return hasSounds && message.contains("handlestickerpackpreviewresult/failed");
-}
-
 Future<void> _showWhatsappError(Object error) async {
   final dialogContext = navigatorKey.currentContext;
   if (dialogContext == null) return;
@@ -64,54 +58,12 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
   try {
     await pack.sendToWhatsapp();
   } on WhatsappStickersAlreadyAddedException catch (_) {
-  } on WhatsappStickersException catch (e) {
-    await _showWhatsappError(e);
-  } on PlatformException catch (e) {
-    if (shouldOfferWhatsappSoundlessRetry(e, pack)) {
-      final dialogContext = navigatorKey.currentContext;
-      if (dialogContext == null) return;
-      final retryWithoutSounds = await showDialog<bool>(
-        context: dialogContext,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text("Tentar adicionar sem áudio?"),
-          content: const Text(
-            "O WhatsApp recusou o pacote com áudio. Algumas versões do WhatsApp Business podem apresentar esse problema. "
-            "Deseja tentar novamente sem enviar os áudios? Eles continuarão salvos nas figurinhas dentro deste aplicativo.",
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text("Cancelar"),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text("Tentar sem áudio"),
-            ),
-          ],
-        ),
-      );
-
-      if (retryWithoutSounds != true) return;
-
-      try {
-        await pack.sendToWhatsapp(includeSounds: false);
-        // The soundless pack has just been installed. Bump its data version so
-        // a later retry with sounds makes WhatsApp refresh the pack metadata.
-        pack.onEdit();
-      } on WhatsappStickersAlreadyAddedException catch (_) {
-      } on WhatsappStickersException catch (retryError) {
-        await _showWhatsappError(retryError);
-      } on PlatformException catch (retryError) {
-        await _showWhatsappError(retryError);
-      } on Exception catch (retryError) {
-        await _showWhatsappError(retryError);
-      }
-      return;
-    }
-
-    await _showWhatsappError(e);
-  } on Exception catch (e) {
-    await _showWhatsappError(e);
+  } on WhatsappStickersException catch (error) {
+    await _showWhatsappError(error);
+  } on PlatformException catch (error) {
+    await _showWhatsappError(error);
+  } on Exception catch (error) {
+    await _showWhatsappError(error);
   }
 }
 

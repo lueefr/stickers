@@ -141,8 +141,12 @@
   "updateAvailableMessage": "Version {latestVersion} is available. Installed version: {currentVersion}.",
   "@updateAvailableMessage": {
     "placeholders": {
-      "latestVersion": {"type": "String"},
-      "currentVersion": {"type": "String"}
+      "latestVersion": {
+        "type": "String"
+      },
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "releaseNotes": "What's new",
@@ -152,28 +156,40 @@
   "downloadingUpdateMessage": "Downloading version {version}",
   "@downloadingUpdateMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadProgress": "{received} of {total} ({percentage}%)",
   "@updateDownloadProgress": {
     "placeholders": {
-      "received": {"type": "String"},
-      "total": {"type": "String"},
-      "percentage": {"type": "String"}
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      },
+      "percentage": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadBytesReceived": "{received} downloaded",
   "@updateDownloadBytesReceived": {
     "placeholders": {
-      "received": {"type": "String"}
+      "received": {
+        "type": "String"
+      }
     }
   },
   "updateDownloadComplete": "Download complete",
   "updateDownloadedMessage": "Version {version} is ready to install.",
   "@updateDownloadedMessage": {
     "placeholders": {
-      "version": {"type": "String"}
+      "version": {
+        "type": "String"
+      }
     }
   },
   "installUpdate": "Install",
@@ -188,7 +204,9 @@
   "appIsUpToDateMessage": "You already have the newest version ({currentVersion}).",
   "@appIsUpToDateMessage": {
     "placeholders": {
-      "currentVersion": {"type": "String"}
+      "currentVersion": {
+        "type": "String"
+      }
     }
   },
   "updateCheckFailed": "Couldn't check for updates",
@@ -204,18 +222,21 @@
   "animatedStickerDurationLimit": "WhatsApp only accepts animated stickers of up to {seconds} seconds, so a longer video uses its first {seconds} seconds.",
   "@animatedStickerDurationLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "gifTrimmedToLimit": "Only the first {seconds} seconds of the GIF fit WhatsApp's limit, so the sticker was cut. ",
   "@gifTrimmedToLimit": {
     "placeholders": {
-      "seconds": {"type": "int"}
+      "seconds": {
+        "type": "int"
+      }
     }
   },
   "animatedStickerReadyToSend": "Sticker ready. Add the pack to WhatsApp to use it.",
-  "creatingAnimatedSticker": "Creating animated sticker..."
-,
+  "creatingAnimatedSticker": "Creating animated sticker...",
   "cropDragHint": "Drag to reposition, pinch to zoom, and adjust the edges.",
   "cropFree": "Free",
   "cropSquare": "Square",
@@ -227,30 +248,5 @@
   "cropGifModeTitle": "Crop animated GIF",
   "cropFillShort": "Fill",
   "cropFitShort": "Fit",
-  "stretchShort": "Stretch",
-  "waNativeSendAction": "Send with audio (experimental)",
-  "waNativeTitle": "Send sound stickers",
-  "waNativeDescription": "This mode sends each sticker directly to your own WhatsApp chat. It does not install a conventional sticker pack.",
-  "waNativeWarning": "Unofficial transport based on a third-party WhatsApp protocol. It may stop working or be restricted by WhatsApp. Use the official Add to WhatsApp action for conventional packs.",
-  "waNativePhone": "Phone number with country code",
-  "waNativePhoneHint": "+55 61 99999-9999",
-  "waNativeGetCode": "Generate linking code",
-  "waNativePairInstructions": "In WhatsApp, open Linked devices → Link a device → Link with phone number, then enter this code.",
-  "waNativeYourCode": "Your linking code",
-  "waNativeCopyCode": "Copy code",
-  "waNativeCopied": "Copied",
-  "waNativeOpenWhatsApp": "Open WhatsApp",
-  "waNativeLinkedAs": "Linked as +{phone}",
-  "@waNativeLinkedAs": {"placeholders": {"phone": {"type": "String"}}},
-  "waNativeIncludeSilent": "Also send stickers without sound",
-  "waNativeSendCount": "Send {count} stickers to your chat",
-  "@waNativeSendCount": {"placeholders": {"count": {"type": "int"}}},
-  "waNativeProgress": "Sending {current} of {total}",
-  "@waNativeProgress": {"placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}},
-  "waNativeSent": "{count} stickers sent",
-  "@waNativeSent": {"placeholders": {"count": {"type": "int"}}},
-  "waNativeUnlink": "Unlink WhatsApp",
-  "waNativeNoAudio": "This pack has no available sound files.",
-  "waNativeSendToSelf": "Destination: your own chat (You)",
-  "waNativeRetryCode": "Request a new code"
+  "stretchShort": "Stretch"
 }

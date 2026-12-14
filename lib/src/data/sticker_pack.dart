@@ -24,7 +24,7 @@ class StickerPack {
   StickerPack(this.title, this.author, this.id, this.stickers, this.imageDataVersion, this.animated,
       {this.trayIcon, this.publisherWebsite, this.licenseAgreementWebsite, this.privacyPolicyWebsite});
 
-  Future<void> sendToWhatsapp({bool includeSounds = true}) async {
+  Future<void> sendToWhatsapp() async {
     if (stickers.isEmpty) throw Exception("No stickers!");
 
     ImageEditorOption scale = ImageEditorOption();
@@ -62,20 +62,17 @@ class StickerPack {
     for (var sticker in stickers) {
       final soundSource = sticker.soundSource;
       final WhatsappStickerSound? sound;
-      if (includeSounds && soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
+      if (soundSource != null && defaultTargetPlatform == TargetPlatform.android) {
         final duration = await StickerAudioService.validate(soundSource);
         final size = await File(soundSource).length();
         if (duration > const Duration(seconds: 10) || size > 1_000_000) {
           throw const FormatException(
-            "O pack oficial aceita áudio de até 10 segundos e 1 MB por figurinha. "
-            "Use Enviar com áudio (experimental) para enviar até 60 segundos.",
+"O pack oficial aceita áudio de até 10 segundos e 1 MB por figurinha.",
           );
         }
         sound = WhatsappStickerSound.fromFile(soundSource);
       } else {
-        // A soundless retry omits audio only from the WhatsApp handoff. The
-        // original soundSource remains attached to the sticker in this app.
-        // iOS also keeps its sidecar locally until native sound support exists.
+        // Keep the local sound sidecar on platforms without official sound support.
         sound = null;
       }
       stickerPack.addSticker(
