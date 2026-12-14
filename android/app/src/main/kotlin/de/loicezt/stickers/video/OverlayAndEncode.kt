@@ -1,6 +1,7 @@
 package de.loicezt.stickers.video
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -151,19 +152,20 @@ class OverlayAndEncode {
                 val totalFrames = ((durationUs / 1_000_000.0) * targetFrameRate).toInt().coerceAtLeast(0)
                 _progress.value = ProgressState(totalFrames = totalFrames)
 
-                val webpBytes = overlayFile.readBytes()
-                val webpInfo = webpEncoder.nativeGetInfo(webpBytes)
-                    ?: throw IllegalStateException("Could not read WebP overlay info.")
-                val overlayWidth = webpInfo[0]
-                val overlayHeight = webpInfo[1]
-
-                overlayBitmap = createBitmap(overlayWidth, overlayHeight)
-                val pixelBufferForOverlay = ByteBuffer.allocateDirect(overlayWidth * overlayHeight * 4)
-                if (!webpEncoder.nativeDecode(webpBytes, pixelBufferForOverlay, overlayWidth * 4)) {
-                    throw IllegalStateException("Failed to decode WebP overlay image.")
+                if (!overlayFile.isFile || overlayFile.length() <= 0L) {
+                    throw IllegalArgumentException("O PNG de sobreposição não está disponível.")
                 }
-                pixelBufferForOverlay.rewind()
-                overlayBitmap.copyPixelsFromBuffer(pixelBufferForOverlay)
+                val bitmapOptions = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                    inScaled = false
+                }
+                overlayBitmap = BitmapFactory.decodeFile(
+                    overlayFile.absolutePath,
+                    bitmapOptions
+                ) ?: throw IllegalStateException("Não foi possível decodificar a imagem PNG de sobreposição.")
+                if (overlayBitmap.width <= 0 || overlayBitmap.height <= 0) {
+                    throw IllegalStateException("A imagem de sobreposição possui dimensões inválidas.")
+                }
 
                 glProcessor.setup(OUTPUT_DIMENSION, OUTPUT_DIMENSION, videoWidth, videoHeight)
                 if (!webpEncoder.nativeInitEncoder(OUTPUT_DIMENSION, OUTPUT_DIMENSION, config)) {
