@@ -835,8 +835,18 @@ else if (videoController != null)
     final boundary = _overlayKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
     final pixelRatio = 512 / boundary.size.width;
     final image = await boundary.toImage(pixelRatio: pixelRatio);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    return byteData!.buffer.asUint8List();
+    try {
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) {
+        throw StateError("Não foi possível gerar o PNG de sobreposição.");
+      }
+      return byteData.buffer.asUint8List(
+        byteData.offsetInBytes,
+        byteData.lengthInBytes,
+      );
+    } finally {
+      image.dispose();
+    }
   }
 
   Future<Uint8List> exportAnimatedSticker(Uint8List overlayPng, BuildContext context) async {
