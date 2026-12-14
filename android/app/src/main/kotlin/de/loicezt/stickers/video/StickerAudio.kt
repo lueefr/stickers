@@ -171,11 +171,23 @@ internal object StickerAudio {
         require(videoFile.isFile && videoFile.length() > 0L) {
             "O vídeo para a prévia não está disponível."
         }
-        require(soundFile.extension.equals("m4a", ignoreCase = true)) {
-            "O áudio da prévia precisa estar normalizado em M4A/AAC."
-        }
-        validate(soundFile)
         outputFile.parentFile?.mkdirs()
+        val previewSoundFile = if (soundFile.extension.equals("opus", ignoreCase = true)) {
+            val durationMs = validate(soundFile)
+            val converted = File(
+                outputFile.parentFile,
+                "${outputFile.nameWithoutExtension}_preview_audio.m4a"
+            )
+            extractVideoSound(soundFile, converted, 0L, durationMs * 1000L)
+                ?: throw IllegalArgumentException("Não foi possível converter o Opus para a prévia AAC.")
+            converted
+        } else {
+            require(soundFile.extension.equals("m4a", ignoreCase = true)) {
+                "O áudio da prévia precisa estar em Opus ou M4A/AAC."
+            }
+            validate(soundFile)
+            soundFile
+        }
         if (outputFile.exists()) outputFile.delete()
 
         val videoExtractor = MediaExtractor()
@@ -184,7 +196,7 @@ internal object StickerAudio {
         var muxerStarted = false
         try {
             videoExtractor.setDataSource(videoFile.absolutePath)
-            audioExtractor.setDataSource(soundFile.absolutePath)
+            audioExtractor.setDataSource(previewSoundFile.absolutePath)
 
             val videoTrack = (0 until videoExtractor.trackCount).firstOrNull { index ->
                 videoExtractor.getTrackFormat(index)
@@ -276,6 +288,9 @@ internal object StickerAudio {
             muxer?.release()
             videoExtractor.release()
             audioExtractor.release()
+            if (previewSoundFile.absolutePath != soundFile.absolutePath) {
+                previewSoundFile.delete()
+            }
         }
     }
 
