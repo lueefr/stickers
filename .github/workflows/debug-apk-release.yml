@@ -396,6 +396,23 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v5
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Set up Flutter for Android instrumented tests
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.4'
+          cache: true
+      - name: Prepare Android test build
+        run: |
+          flutter pub get
+          flutter gen-l10n
+          flutter build apk --debug --target-platform android-x64
       - uses: actions/download-artifact@v5
         with:
           name: ${{ needs.build.outputs.apk-artifact }}
@@ -418,13 +435,18 @@ jobs:
           profile: pixel_2
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 tool/startup_smoke.py apks/*-x86_64-release.apk --baseline baseline/*-debug.apk
+          script: |
+            python3 tool/startup_smoke.py apks/*-x86_64-release.apk --baseline baseline/*-debug.apk
+            cd android
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon
       - name: Upload startup evidence
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: startup-evidence-${{ github.run_id }}
-          path: build/startup/
+          path: |
+            build/startup/
+            build/app/reports/androidTests/connected/debug/
           if-no-files-found: warn
           retention-days: 30
 
