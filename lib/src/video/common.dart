@@ -112,12 +112,14 @@ class Progress {
   final double progress;
   final int currentFrame;
   final int totalFrames;
+  final String? error;
 
   Progress({
     this.status = Status.idle,
     this.progress = 0.0,
     this.currentFrame = 0,
     this.totalFrames = 0,
+    this.error,
   });
 
   @override
