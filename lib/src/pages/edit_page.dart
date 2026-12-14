@@ -725,6 +725,7 @@ else if (videoController != null)
     Uint8List? data;
     double quality = 60;
     int fps = 24;
+    String? lastError;
 
     try {
       for (int attempt = 0; attempt < 3; attempt++) {
@@ -764,7 +765,10 @@ else if (videoController != null)
           await subscription.cancel();
         }
         if (result.status != Status.success) {
-          debugPrint("Export attempt ${attempt + 1} ended with ${result.status.name}");
+          lastError = result.error ?? lastError;
+          debugPrint(
+            "Export attempt ${attempt + 1} ended with ${result.status.name}: ${result.error ?? "no native error detail"}",
+          );
           quality -= 20;
           fps = max(1, (fps / 2).round());
           continue;
@@ -791,7 +795,7 @@ else if (videoController != null)
         }
       }
       if (data == null) {
-        throw Exception("The video could not be converted to a sticker");
+        throw Exception(lastError == null\n            ? "The video could not be converted to a sticker"\n            : "The video could not be converted to a sticker: $lastError");
       }
       if (data.lengthInBytes / 1024 > 500) {
         if (!context.mounted) throw Exception();
