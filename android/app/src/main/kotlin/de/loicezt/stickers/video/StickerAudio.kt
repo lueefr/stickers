@@ -133,6 +133,133 @@ internal object StickerAudio {
         }
     }
 
+    private data class MuxSample(
+        val data: ByteArray,
+        val presentationTimeUs: Long,
+        val flags: Int
+    )
+
+    private fun sampleBufferSize(format: MediaFormat): Int {
+        val declared = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
+            format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+        } else {
+            0
+        }
+        return max(4 * 1024 * 1024, declared)
+    }
+
+    private fun readMuxSample(extractor: MediaExtractor, buffer: ByteBuffer): MuxSample? {
+        val presentationTimeUs = extractor.sampleTime
+        if (presentationTimeUs < 0L) return null
+        buffer.clear()
+        val size = extractor.readSampleData(buffer, 0)
+        if (size <= 0) return null
+        buffer.position(0)
+        val bytes = ByteArray(size)
+        buffer.get(bytes)
+        val sample = MuxSample(bytes, presentationTimeUs, extractor.sampleFlags)
+        extractor.advance()
+        return sample
+    }
+
+    /**
+     * Muxes the already-trimmed silent video and AAC sticker sound into one
+     * preview-only MP4. Keeping both tracks in the same media clock makes the
+     * editor preview naturally synchronized and loopable by one video player.
+     */
+    fun mergeVideoAndSound(videoFile: File, soundFile: File, outputFile: File): File {
+        require(videoFile.isFile && videoFile.length() > 0L) {
+            "O vídeo para a prévia não está disponível."
+        }
+        validate(soundFile)
+        outputFile.parentFile?.mkdirs()
+        if (outputFile.exists()) outputFile.delete()
+
+        val videoExtractor = MediaExtractor()
+        val audioExtractor = MediaExtractor()
+        var muxer: MediaMuxer? = null
+        var muxerStarted = false
+        try {
+            videoExtractor.setDataSource(videoFile.absolutePath)
+            audioExtractor.setDataSource(soundFile.absolutePath)
+
+            val videoTrack = (0 until videoExtractor.trackCount).firstOrNull { index ->
+                videoExtractor.getTrackFormat(index)
+                    .getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            } ?: throw IllegalArgumentException("O arquivo de prévia não contém uma faixa de vídeo.")
+            val audioTrack = (0 until audioExtractor.trackCount).firstOrNull { index ->
+                audioExtractor.getTrackFormat(index)
+                    .getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: throw IllegalArgumentException("O áudio da prévia não contém uma faixa compatível.")
+
+            val videoFormat = videoExtractor.getTrackFormat(videoTrack)
+            val audioFormat = audioExtractor.getTrackFormat(audioTrack)
+            videoExtractor.selectTrack(videoTrack)
+            audioExtractor.selectTrack(audioTrack)
+            videoExtractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+            audioExtractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
+
+            muxer = MediaMuxer(
+                outputFile.absolutePath,
+                MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+            )
+            val outputVideoTrack = muxer.addTrack(videoFormat)
+            val outputAudioTrack = muxer.addTrack(audioFormat)
+            muxer.start()
+            muxerStarted = true
+
+            val videoBuffer = ByteBuffer.allocate(sampleBufferSize(videoFormat))
+            val audioBuffer = ByteBuffer.allocate(sampleBufferSize(audioFormat))
+            val bufferInfo = MediaCodec.BufferInfo()
+            var nextVideo = readMuxSample(videoExtractor, videoBuffer)
+            var nextAudio = readMuxSample(audioExtractor, audioBuffer)
+            var samplesWritten = 0
+
+            while (nextVideo != null || nextAudio != null) {
+                val writeVideo = nextAudio == null ||
+                    (nextVideo != null &&
+                        nextVideo.presentationTimeUs <= nextAudio.presentationTimeUs)
+                val sample = if (writeVideo) {
+                    nextVideo!!.also {
+                        nextVideo = readMuxSample(videoExtractor, videoBuffer)
+                    }
+                } else {
+                    nextAudio!!.also {
+                        nextAudio = readMuxSample(audioExtractor, audioBuffer)
+                    }
+                }
+                val outputTrack = if (writeVideo) outputVideoTrack else outputAudioTrack
+                val sampleBuffer = ByteBuffer.wrap(sample.data)
+                bufferInfo.set(
+                    0,
+                    sample.data.size,
+                    sample.presentationTimeUs,
+                    sample.flags
+                )
+                muxer.writeSampleData(outputTrack, sampleBuffer, bufferInfo)
+                samplesWritten++
+            }
+
+            if (samplesWritten == 0) {
+                throw IllegalStateException("A prévia não contém quadros de vídeo ou áudio.")
+            }
+            muxer.stop()
+            muxerStarted = false
+            if (!outputFile.isFile || outputFile.length() <= 0L) {
+                throw IllegalStateException("Não foi possível criar o vídeo de prévia com áudio.")
+            }
+            return outputFile
+        } catch (error: Exception) {
+            outputFile.delete()
+            throw error
+        } finally {
+            if (muxerStarted) runCatching { muxer?.stop() }
+            muxer?.release()
+            videoExtractor.release()
+            audioExtractor.release()
+        }
+    }
+
     fun extractVideoSound(
         inputFile: File,
         outputFile: File,
