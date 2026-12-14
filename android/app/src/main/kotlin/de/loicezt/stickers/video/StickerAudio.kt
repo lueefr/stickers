@@ -141,7 +141,7 @@ internal object StickerAudio {
     ): File? {
         if (!inputFile.isFile) throw IllegalArgumentException("O arquivo de origem não está disponível.")
         val startUs = max(0L, startTimeUs)
-        val requestedEndUs = min(endTimeUs, startUs + MAX_DURATION_MS * 1000L)
+        val requestedEndUs = min(endTimeUs, startUs + (MAX_DURATION_MS - 100L) * 1000L)
         if (requestedEndUs <= startUs) return null
 
         outputFile.parentFile?.mkdirs()
@@ -256,6 +256,7 @@ internal object StickerAudio {
     ): File? {
         val sampleRate = inputFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         val channels = inputFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        require(sampleRate > 0 && channels > 0) { "A faixa PCM não possui parâmetros de áudio válidos." }
         val encoding = if (inputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
             inputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
         } else {
@@ -511,7 +512,7 @@ internal object StickerAudio {
     }
 
     private fun chooseAacSampleRate(sampleRate: Int): Int {
-        val supported = setOf(8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 64000, 88200, 96000)
+        val supported = setOf(8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000)
         return if (sampleRate in supported) sampleRate else 48000
     }
 
