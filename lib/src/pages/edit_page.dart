@@ -113,6 +113,7 @@ class _EditPageState extends State<EditPage> {
         if (_soundPath != null && !_previewSourceHasSound) {
           try {
             await _replaceVideoPreview(_soundPath, playSound: true);
+            _soundPlaying = true;
           } on Exception catch (error) {
             debugPrint("Could not prepare synchronized sticker sound preview: $error");
           }
@@ -700,6 +701,7 @@ else if (videoController != null)
       viewType: VideoViewType.textureView,
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
     );
+    var installed = false;
     try {
       await next.initialize();
       await next.setLooping(true);
@@ -707,17 +709,23 @@ else if (videoController != null)
       if (position < next.value.duration) await next.seekTo(position);
       if (!mounted) {
         await next.dispose();
+        if (wasPlaying && previous.value.isInitialized) await previous.play();
         return;
       }
       setState(() {
         _controller = next;
         _previewSourceHasSound = soundPath != null;
       });
+      installed = true;
       await previous.dispose();
       if (wasPlaying) await next.play();
     } catch (_) {
-      await next.dispose();
-      if (wasPlaying && previous.value.isInitialized) await previous.play();
+      if (installed) {
+        if (wasPlaying && next.value.isInitialized) await next.play();
+      } else {
+        await next.dispose();
+        if (wasPlaying && previous.value.isInitialized) await previous.play();
+      }
       rethrow;
     }
   }
