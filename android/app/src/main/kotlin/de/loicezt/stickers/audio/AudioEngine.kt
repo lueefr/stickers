@@ -910,6 +910,10 @@ object AudioEngine {
                         val inBuf = decoder.getInputBuffer(inIdx)!!
                         inBuf.clear()
                         val tUs = extractor.sampleTime
+                        val sampleFlags = extractor.sampleFlags
+                        if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0) {
+                            throw IllegalStateException("Encrypted media samples are not supported.")
+                        }
                         if (tUs < 0L || tUs > endUs + 200_000L) {
                             decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
@@ -919,7 +923,12 @@ object AudioEngine {
                                 decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
-                                decoder.queueInputBuffer(inIdx, 0, sz, tUs, extractor.sampleFlags)
+                                val codecFlags = if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {
+                                    MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                                } else {
+                                    0
+                                }
+                                decoder.queueInputBuffer(inIdx, 0, sz, tUs, codecFlags)
                                 extractor.advance()
                             }
                         }
@@ -1053,6 +1062,10 @@ object AudioEngine {
                         val inBuf = decoder.getInputBuffer(inIdx)!!
                         inBuf.clear()
                         val sampleTime = extractor.sampleTime
+                        val sampleFlags = extractor.sampleFlags
+                        if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) != 0) {
+                            throw IllegalStateException("Encrypted media samples are not supported.")
+                        }
                         if (sampleTime < 0L || sampleTime > endUs + 200_000L) {
                             decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                             inputDone = true
@@ -1062,7 +1075,12 @@ object AudioEngine {
                                 decoder.queueInputBuffer(inIdx, 0, 0, endUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
                                 inputDone = true
                             } else {
-                                decoder.queueInputBuffer(inIdx, 0, sampleSize, sampleTime, extractor.sampleFlags)
+                                val codecFlags = if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0) {
+                                    MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                                } else {
+                                    0
+                                }
+                                decoder.queueInputBuffer(inIdx, 0, sampleSize, sampleTime, codecFlags)
                                 extractor.advance()
                             }
                         }
