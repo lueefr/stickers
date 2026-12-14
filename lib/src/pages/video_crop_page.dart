@@ -74,6 +74,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
       // belongs to impossible to add, so the trimmer starts on a window that
       // can still become a sticker.
       final range = RangeValues(0, initialTrimEndFraction(_controller.value.duration));
+      await _controller.setVolume(_includeVideoSound ? 1 : 0);
       setState(() {
         _ready = true;
         _range = range;
@@ -270,9 +271,11 @@ class _VideoCropPageState extends State<VideoCropPage> {
                           selected: {_includeVideoSound},
                           onSelectionChanged: _exporting
                               ? null
-                              : (selection) => setState(
-                                    () => _includeVideoSound = selection.first,
-                                  ),
+                              : (selection) {
+                                  final includeSound = selection.first;
+                                  setState(() => _includeVideoSound = includeSound);
+                                  unawaited(_controller.setVolume(includeSound ? 1 : 0));
+                                },
                         ),
                       ],
                     ),
@@ -517,6 +520,28 @@ class _VideoCropPageState extends State<VideoCropPage> {
           }
         }
       }
+      String? previewVideoPath;
+      if (soundPath != null) {
+        try {
+          previewVideoPath = await StickerAudioService.mergeVideoAndSound(
+            videoPath: output,
+            soundPath: soundPath,
+            outputPath: "$mediaCacheDir/preview_${DateTime.now().millisecondsSinceEpoch}.mp4",
+          );
+        } on Exception catch (error) {
+          debugPrint("Could not prepare synchronized sticker preview: $error");
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Não foi possível sincronizar a prévia",
+                message:
+                    "O áudio foi extraído e será anexado à figurinha, mas a prévia combinada não pôde ser preparada.\n\n$error",
+              ),
+            );
+          }
+        }
+      }
       if (!mounted) return;
       Navigator.of(context).pushNamed(
         "/edit",
@@ -527,6 +552,7 @@ class _VideoCropPageState extends State<VideoCropPage> {
           type: MediaType.video,
           soundPath: soundPath,
           replaceSound: true,
+          previewVideoPath: previewVideoPath,
         ),
       );
     } on Exception catch (e) {
