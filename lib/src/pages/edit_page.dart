@@ -616,6 +616,8 @@ else if (videoController != null)
           // Keep the selected sound attached even when the optional preview file
           // cannot be muxed on this device.
           debugPrint("Could not prepare synchronized sticker preview: $error");
+          await _controller?.setVolume(0);
+          _previewSourceHasSound = false;
           if (mounted) {
             await showDialog<void>(
               context: context,
