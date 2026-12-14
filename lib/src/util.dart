@@ -95,6 +95,9 @@ Future<void> sendToWhatsappWithErrorHandling(StickerPack pack, BuildContext cont
 
       try {
         await pack.sendToWhatsapp(includeSounds: false);
+        // The soundless pack has just been installed. Bump its data version so
+        // a later retry with sounds makes WhatsApp refresh the pack metadata.
+        pack.onEdit();
       } on WhatsappStickersAlreadyAddedException catch (_) {
       } on WhatsappStickersException catch (retryError) {
         await _showWhatsappError(retryError);
