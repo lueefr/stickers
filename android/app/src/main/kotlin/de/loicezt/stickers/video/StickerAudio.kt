@@ -171,6 +171,9 @@ internal object StickerAudio {
         require(videoFile.isFile && videoFile.length() > 0L) {
             "O vídeo para a prévia não está disponível."
         }
+        require(soundFile.extension.equals("m4a", ignoreCase = true)) {
+            "O áudio da prévia precisa estar normalizado em M4A/AAC."
+        }
         validate(soundFile)
         outputFile.parentFile?.mkdirs()
         if (outputFile.exists()) outputFile.delete()
