@@ -242,7 +242,7 @@ class StickerPackPageState extends State<StickerPackPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.audio_file),
-              title: Text(sticker.soundSource == null ? "Add audio file" : "Replace audio file"),
+              title: Text(sticker.soundSource == null ? "Add audio or video" : "Replace audio or video"),
               onTap: () => Navigator.of(sheetContext).pop("pick"),
             ),
             if (sticker.soundSource != null)
@@ -273,12 +273,32 @@ class StickerPackPageState extends State<StickerPackPage> {
       } else if (action == "pick") {
         final file = await FilePicker.pickFile(
           type: FileType.custom,
-          allowedExtensions: const ["opus", "m4a"],
+          allowedExtensions: const [
+            "opus", "m4a", "aac", "mp3", "wav", "ogg", "oga", "flac", "amr", "3gp",
+            "mp4", "m4v", "mov", "mkv", "webm", "avi",
+          ],
         );
-        final path = file?.path;
-        if (path == null) return;
-        await StickerAudioService.validate(path);
-        await setStickerSound(widget.pack, index, path);
+        final inputPath = file?.path;
+        if (inputPath == null) return;
+
+        final extension = inputPath.split('.').last.toLowerCase();
+        final String soundPath;
+        if (extension == "opus" || extension == "m4a") {
+          await StickerAudioService.validate(inputPath);
+          soundPath = inputPath;
+        } else {
+          await ensureMediaCacheDir();
+          final outputPath =
+              "$mediaCacheDir/imported_sound_${DateTime.now().millisecondsSinceEpoch}.m4a";
+          soundPath = await StickerAudioService.importAudioFile(
+                inputPath: inputPath,
+                outputPath: outputPath,
+              ) ??
+              (throw const FormatException(
+                "No audio track was found in the selected file.",
+              ));
+        }
+        await setStickerSound(widget.pack, index, soundPath);
       }
       if (mounted) setState(() {});
     } on Exception catch (error) {
