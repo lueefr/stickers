@@ -47,7 +47,6 @@ class _VideoCropPageState extends State<VideoCropPage> {
   AnimatedFit _fitMode = AnimatedFit.fill;
   RangeValues _range = RangeValues(0, 1);
   Duration _seekTarget = Duration.zero;
-  bool _canSeek = true;
   bool _editing = false;
   bool _previewShouldPlay = false;
   bool _loopSeekPending = false;
