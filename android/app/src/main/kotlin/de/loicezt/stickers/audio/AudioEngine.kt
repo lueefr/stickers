@@ -282,7 +282,7 @@ object AudioEngine {
     }
 
     /**
-     * Extracts `[startMs, endMs]` (up to 60 seconds) from [inputFile], resamples to 48 kHz
+     * Extracts `[startMs, endMs]` (up to 10 seconds) from [inputFile], resamples to 48 kHz
      * (mono or stereo), applies optional short edge fade to avoid clicks, computes the 64-bar
      * waveform, and encodes to Ogg/Opus (`outputBaseNoExt.ogg`) on API 29+ with automatic AAC
      * (`outputBaseNoExt.m4a`) fallback.

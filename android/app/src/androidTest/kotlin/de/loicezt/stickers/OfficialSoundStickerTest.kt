@@ -47,6 +47,13 @@ class OfficialSoundStickerTest {
                 "A extração produziu silêncio; a faixa Opus do vídeo não foi decodificada.",
                 encoded.waveform.any { level -> level > 0 }
             )
+
+            val decoded = AudioEngine.analyzeWaveform(soundFile)
+            val decodedLevels = decoded["waveform"] as? List<*>
+            assertTrue(
+                "O Android não conseguiu reabrir/decodificar o áudio Opus gerado.",
+                decodedLevels?.any { level -> (level as? Number)?.toInt()?.let { it > 0 } == true } == true
+            )
         } finally {
             input.delete()
             File("${outputBase.absolutePath}.ogg").delete()
