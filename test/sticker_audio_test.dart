@@ -48,6 +48,31 @@ void main() {
     expect(arguments['endTimeUs'], 10000000);
   });
 
+  test('muxes preview video and sound through one native media timeline', () async {
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'mergeVideoAndSound') return '/tmp/preview_with_sound.mp4';
+      return null;
+    });
+
+    final output = await StickerAudioService.mergeVideoAndSound(
+      videoPath: '/tmp/sticker_video.mp4',
+      soundPath: '/tmp/sticker_sound.m4a',
+      outputPath: '/tmp/preview_with_sound.mp4',
+    );
+
+    expect(output, '/tmp/preview_with_sound.mp4');
+    expect(calls, hasLength(1));
+    expect(calls.single.method, 'mergeVideoAndSound');
+    expect(calls.single.arguments, {
+      'videoPath': '/tmp/sticker_video.mp4',
+      'soundPath': '/tmp/sticker_sound.m4a',
+      'outputPath': '/tmp/preview_with_sound.mp4',
+    });
+  });
+
   test('video sound extraction uses the same selected trim window', () async {
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
