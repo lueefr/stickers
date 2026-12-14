@@ -607,14 +607,32 @@ else if (videoController != null)
 
       await StickerAudioService.stop();
       if (!mounted) return;
+      var previewReady = widget.mediaType != MediaType.video;
       if (widget.mediaType == MediaType.video) {
-        await _replaceVideoPreview(soundPath, playSound: true);
+        try {
+          await _replaceVideoPreview(soundPath, playSound: true);
+          previewReady = true;
+        } on Exception catch (error) {
+          // Keep the selected sound attached even when the optional preview file
+          // cannot be muxed on this device.
+          debugPrint("Could not prepare synchronized sticker preview: $error");
+          if (mounted) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => ErrorDialog(
+                title: "Áudio anexado; prévia indisponível",
+                message:
+                    "O áudio será salvo na figurinha, mas não foi possível preparar a prévia sincronizada neste dispositivo.\n\n$error",
+              ),
+            );
+          }
+        }
       }
       if (!mounted) return;
       setState(() {
         _soundPath = soundPath;
         _soundChanged = true;
-        _soundPlaying = widget.mediaType == MediaType.video;
+        _soundPlaying = widget.mediaType == MediaType.video && previewReady;
       });
       final duration = await StickerAudioService.validate(soundPath);
       debugPrint("Selected sticker audio: ${duration.inMilliseconds}ms");
@@ -729,7 +747,7 @@ else if (videoController != null)
       });
       installed = true;
       await previous.dispose();
-      if (wasPlaying) await next.play();
+      if (wasPlaying || playSound) await next.play();
     } catch (_) {
       if (installed) {
         if (wasPlaying && next.value.isInitialized) await next.play();
