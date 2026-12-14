@@ -283,7 +283,7 @@ class StickerPackPageState extends State<StickerPackPage> {
 
         final extension = inputPath.split('.').last.toLowerCase();
         final String soundPath;
-        if (extension == "opus" || extension == "m4a") {
+        if (extension == "m4a") {
           await StickerAudioService.validate(inputPath);
           soundPath = inputPath;
         } else {
